@@ -129,6 +129,12 @@ def _execute_argv(executor,operation_id,grant,command,command_argv):
             '--die-with-parent','--new-session','--unshare-all','--unshare-user',
             '--disable-userns','--cap-drop','ALL','--clearenv']
         for path in ['/usr','/lib','/lib64']:argv+=['--ro-bind',path,path]
+        if os.environ.get('BW_HOST_DPKG_QUERY') == '1':
+            # Debian ownership lookups need the package index and installed file lists.
+            for path in ('/var/lib/dpkg/status','/var/lib/dpkg/info'):
+                if not Path(path).exists():
+                    raise ToolRejected('host dpkg ownership database is unavailable')
+                argv += ['--ro-bind',path,path]
         # Normal POSIX paths resolve to the same already read-only system tree.
         argv+=['--symlink','usr/bin','/bin']
         argv+=['--proc','/proc','--dev','/dev','--size','67108864','--tmpfs','/tmp','--chmod','1777','/tmp',
