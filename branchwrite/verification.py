@@ -481,7 +481,8 @@ class CommandEvidencePolicy:
         passed=all(row['command_frame'] is not None for row in checked)
         return dict(status='pass' if passed else 'fail',policy='command-evidence-and-finish',
             policy_identity=self.identity,commands=tuple(checked),
-            reason='current command evidence and retired namespaces matched' if passed else 'required current command evidence missing')
+            reason='current command evidence and retired namespaces matched' if passed else ('Run each missing command exactly as shown, with no added shell text, then finish: '
+                + repr([row['command'] for row in checked if row['command_frame'] is None])))
 
 
 @dataclass(frozen=True)
