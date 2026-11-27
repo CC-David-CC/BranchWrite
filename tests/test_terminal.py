@@ -20,6 +20,23 @@ class TerminalTests(unittest.TestCase):
    self.assertEqual(r.stderr.read_bytes(),b'stderr-only\n')
    self.assertTrue(r.details['isolation']['worker_exited'])
    self.assertEqual(r.details['isolation']['namespace_members_after'],[])
+ @unittest.skipUnless(Path('/var/lib/dpkg/status').is_file(), 'requires Debian package metadata')
+ def test_host_dpkg_visibility_and_readonly_mounts(self):
+  code="""import json,os
+from pathlib import Path
+paths = [Path('/var/lib/dpkg/status'), Path('/var/lib/dpkg/info')]
+print(json.dumps([bool(os.statvfs(path).f_flag & os.ST_RDONLY) if path.exists() else None for path in paths]))
+"""
+  with tempfile.TemporaryDirectory() as t, patch.dict(os.environ):
+   os.environ.pop('BW_HOST_DPKG_QUERY',None)
+   executor,grant=self.make(Path(t),code)
+   hidden=executor.run_command('hidden',grant,'probe')
+   self.assertEqual(hidden.exit_code,0,hidden.stderr.read_bytes())
+   self.assertEqual(json.loads(hidden.stdout.read_bytes()),[None,None])
+   os.environ['BW_HOST_DPKG_QUERY']='1'
+   visible=executor.run_command('visible',grant,'probe')
+   self.assertEqual(visible.exit_code,0,visible.stderr.read_bytes())
+   self.assertEqual(json.loads(visible.stdout.read_bytes()),[True,True])
  def test_definition_is_immutable_bounded_and_not_a_shell_string(self):
   from dataclasses import FrozenInstanceError
   from branchwrite.terminal import NamedCommand
