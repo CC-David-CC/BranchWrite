@@ -74,10 +74,10 @@ class CowHttpProcessRestartTests(unittest.TestCase):
 import os
 from branchwrite.cow_client import CowClient, OperationJournal
 original = OperationJournal.complete
-def exit_before_receipt(self, record, receipt, *, answer=None):
+def exit_before_receipt(self, record, receipt, *, answer=None, replay_source=None):
     if record.get("operation_id") == "process-answer":
         os._exit(79)
-    return original(self, record, receipt, answer=answer)
+    return original(self, record, receipt, answer=answer, replay_source=replay_source)
 OperationJournal.complete = exit_before_receipt
 client = CowClient.http(URL, journal=OperationJournal(JOURNAL),
                         api_key="process-restart-key",

@@ -22,6 +22,8 @@ class RealCowClientReceiptTests(unittest.TestCase):
     execution=dict(GPU=[0],resume_contract="identical-native-operators-v1",
     generated_operator="normal-verifier-decode",selected_token_protocol="consumed-selected-receipt-v1",
     native_request_protocol="consumed-greedy-ack-v1",sampling_protocol="full-vocab-adaptive-p-u53-v7",prefill_chunk=16,capacity=131072,eos_tokens=[256]))
+   connection_info = {key: profile[key] for key in ("model_contract_id", "execution_profile_id")}
+   connection_info["eos_tokens"] = profile["execution"]["eos_tokens"]
    models=[]
    def factory(gpu):
     model=BranchingModel(base/"store",GrammarCPUBackend(profile,tok),profile)
@@ -35,7 +37,7 @@ class RealCowClientReceiptTests(unittest.TestCase):
      initial_root_mode=initial_root_mode,append_initial_user_suffix=append_initial_user_suffix,renderer_id="b"*64)
     catalog=DurableGrammarCatalog(base/"grammars",tok,[256])
     from serve.cow_workspace import CowWorkspace
-    server=make_server(adapter,api_key="receipt-test",text_adapter=text,grammar_catalog=catalog,
+    server=make_server(adapter,connection_info=connection_info,api_key="receipt-test",text_adapter=text,grammar_catalog=catalog,
      workspace=CowWorkspace(cow.store,tok,root_mode_resolver=text.root_mode_for_projection))
     thread=threading.Thread(target=server.serve_forever,daemon=True);thread.start()
     url="http://127.0.0.1:"+str(server.server_port)
@@ -65,7 +67,7 @@ class RealCowClientReceiptTests(unittest.TestCase):
     text=CowTextAdapter(adapter,tok,_render,lambda m,r,a:_encode(tok,m,r,a),
      initial_root_mode=initial_root_mode,append_initial_user_suffix=append_initial_user_suffix,renderer_id="b"*64)
     catalog=DurableGrammarCatalog(base/"grammars",tok,[256])
-    server=make_server(adapter,host="127.0.0.1",port=port,api_key="receipt-test",
+    server=make_server(adapter,connection_info=connection_info,host="127.0.0.1",port=port,api_key="receipt-test",
      text_adapter=text,grammar_catalog=catalog,
      workspace=CowWorkspace(cow.store,tok,root_mode_resolver=text.root_mode_for_projection))
     thread=threading.Thread(target=server.serve_forever,daemon=True);thread.start()
@@ -113,7 +115,7 @@ runpy.run_module("branchwrite",run_name="__main__")'''
     adapter=CowAdapter(cow)
     text=CowTextAdapter(adapter,tok,_render,lambda m,r,a:_encode(tok,m,r,a),
      initial_root_mode=initial_root_mode,append_initial_user_suffix=append_initial_user_suffix,renderer_id="b"*64)
-    server=make_server(adapter,host="127.0.0.1",port=port,api_key="receipt-test",
+    server=make_server(adapter,connection_info=connection_info,host="127.0.0.1",port=port,api_key="receipt-test",
      text_adapter=text,grammar_catalog=catalog,
      workspace=CowWorkspace(cow.store,tok,root_mode_resolver=text.root_mode_for_projection))
     thread=threading.Thread(target=server.serve_forever,daemon=True);thread.start()
@@ -122,10 +124,10 @@ runpy.run_module("branchwrite",run_name="__main__")'''
     kill_before_receipt='''import os,runpy
 from branchwrite.cow_client import OperationJournal
 original=OperationJournal.complete
-def complete(self,record,receipt,*,answer=None):
+def complete(self,record,receipt,*,answer=None,replay_source=None):
  if record.get("operation_id","").startswith("bwnative-"):
   os._exit(79)
- return original(self,record,receipt,answer=answer)
+ return original(self,record,receipt,answer=answer,replay_source=replay_source)
 OperationJournal.complete=complete
 runpy.run_module("branchwrite",run_name="__main__")
 '''
@@ -160,7 +162,7 @@ runpy.run_module("branchwrite",run_name="__main__")
     text=CowTextAdapter(adapter,tok,_render,lambda m,r,a:_encode(tok,m,r,a),
      initial_root_mode=initial_root_mode,append_initial_user_suffix=append_initial_user_suffix,renderer_id="b"*64)
     catalog=DurableGrammarCatalog(base/"grammars",tok,[256])
-    server=make_server(adapter,host="127.0.0.1",port=int(url.rsplit(":",1)[1]),api_key="receipt-test",
+    server=make_server(adapter,connection_info=connection_info,host="127.0.0.1",port=int(url.rsplit(":",1)[1]),api_key="receipt-test",
      text_adapter=text,grammar_catalog=catalog,
      workspace=CowWorkspace(cow.store,tok,root_mode_resolver=text.root_mode_for_projection))
     thread=threading.Thread(target=server.serve_forever,daemon=True);thread.start()
@@ -212,7 +214,7 @@ runpy.run_module("branchwrite",run_name="__main__")
     adapter=CowAdapter(cow)
     text=CowTextAdapter(adapter,tok,_render,lambda m,r,a:_encode(tok,m,r,a),
      initial_root_mode=initial_root_mode,append_initial_user_suffix=append_initial_user_suffix,renderer_id="b"*64)
-    server=make_server(adapter,host="127.0.0.1",port=port,api_key="receipt-test",
+    server=make_server(adapter,connection_info=connection_info,host="127.0.0.1",port=port,api_key="receipt-test",
      text_adapter=text,grammar_catalog=catalog,
      workspace=CowWorkspace(cow.store,tok,root_mode_resolver=text.root_mode_for_projection))
     thread=threading.Thread(target=server.serve_forever,daemon=True);thread.start()
