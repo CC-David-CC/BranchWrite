@@ -381,7 +381,10 @@ def execute(command,source,config_text,state,*,max_steps,prepared_prefix=False,c
                 from .cow_client import OperationIndeterminate
                 registration_id='bw-grammar-'+hashlib.sha256(canonical+source.encode('utf8')).hexdigest()[:40]
                 direct=any(profile.get('grammar_state')=='BW_TOOLS_DIRECT' for profile in config['profiles'].values())
-                try:registered=client.register_grammars(grammar_registry(registry,direct=direct,syntax=cow.get('grammar_syntax','gbnf')),registration_id)
+                definitions=grammar_registry(registry,direct=direct,syntax=cow.get('grammar_syntax','gbnf'))
+                if direct and all(p.get('grammar_state')=='BW_TOOLS_DIRECT' for p in config['profiles'].values()):
+                    definitions['states']={'BW_TOOLS_DIRECT':definitions['states']['BW_TOOLS_DIRECT']}
+                try:registered=client.register_grammars(definitions,registration_id)
                 except OperationIndeterminate:registered=client.replay_original(registration_id)
                 adapter=ModelAdapter(client,run_id=config['run_id'],model_contract_id=cow['model_contract_id'],
                     execution_profile_id=cow['execution_profile_id'],eos_tokens=tuple(cow['eos_tokens']),model_pause=model_pause,pause_notice=pause_notice,

@@ -25,6 +25,7 @@ def generation_profile(sampler='greedy', *, thinking_mode='standard'):
     profile=dict(output_format='thinking',grammar_state='BW_TOOLS',thinking_ladder='standard',request_tokens=2048,max_requests=32,max_output_tokens=65536,settings=settings)
     if thinking_mode=='off':
         profile.update(output_format='constrained',grammar_state='BW_TOOLS_DIRECT')
+        if sampler=='greedy':profile['settings']={'temperature':0.0}
         del profile['thinking_ladder']
     return profile
 
