@@ -16,7 +16,10 @@ python examples/local-assistant/ask_local.py --output ./hardware-run hardware 'H
 The hardware collector uses the existing SSH aliases `llm-60`, `llm-49`, and
 `r730`. It records a fresh timestamp, CPU, RAM, GPUs, and disk inventory on each
 host. Repeat `--host ALIAS` to select existing SSH aliases. The wrapper supplies
-those observations to BranchWrite for the answer.
+those observations to BranchWrite for the answer. An unreachable host gets
+a timestamped error record, so the answer can still use the other hosts'
+observations. If NVIDIA inventory fails on a reachable host, its CPU, RAM,
+and disk observations are still collected.
 
 For `website`, configure a JSON mapping of site names to HTTP or HTTPS URLs
 and pass a question. A string URL expects any 2xx status. Use an object with

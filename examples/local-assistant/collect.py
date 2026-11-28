@@ -1,5 +1,6 @@
 """Collect timestamped, read-only LAN observations for a BranchWrite project."""
 import argparse
+from datetime import datetime, timezone
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 import subprocess
@@ -12,17 +13,31 @@ date -u +%FT%TZ
 hostname
 lscpu | grep -E '^Model name:|^CPU\(s\):'
 grep '^MemTotal:' /proc/meminfo
-nvidia-smi --query-gpu=index,name,memory.total --format=csv,noheader
+if ! nvidia-smi --query-gpu=index,name,memory.total --format=csv,noheader; then
+    echo 'GPU inventory unavailable (nvidia-smi did not succeed)'
+fi
 lsblk -d -e 7 -o NAME,SIZE,TYPE
 """
 
 
 def collect(host):
-    result = subprocess.run(
-        ['ssh', '-o', 'BatchMode=yes', '-o', 'ConnectTimeout=5', host, COMMAND],
-        check=True, capture_output=True, text=True, timeout=20,
-    )
+    try:
+        result = subprocess.run(
+            ['ssh', '-o', 'BatchMode=yes', '-o', 'ConnectTimeout=5', host, COMMAND],
+            check=False, capture_output=True, text=True, timeout=20,
+        )
+    except subprocess.TimeoutExpired:
+        return host, unavailable(host, 'SSH collection timed out')
+    except OSError as error:
+        return host, unavailable(host, str(error))
+    if result.returncode:
+        return host, unavailable(host, f'Collection exited {result.returncode}: {result.stderr.strip()}')
     return host, result.stdout
+
+
+def unavailable(host, reason):
+    timestamp = datetime.now(timezone.utc).isoformat()
+    return f'{timestamp}\n{host}\nHardware observation unavailable: {reason[:1000]}\n'
 
 
 def main():
