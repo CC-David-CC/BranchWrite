@@ -140,25 +140,29 @@ def _execute_argv(executor,operation_id,grant,command,command_argv):
                                               'cat /run/branchwrite/health'):
             if not Path(health_socket).is_absolute():
                 raise ToolRejected('BW_HEALTH_UNIX_SOCKET requires an absolute socket path')
-            with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as probe:
-                deadline = time.monotonic() + min(3, command.timeout)
-                probe.settimeout(min(3, command.timeout))
-                probe.connect(health_socket)
-                greeting = bytearray()
-                while len(greeting) <= 4096:
-                    remaining = deadline - time.monotonic()
-                    if remaining <= 0:
-                        raise ToolRejected('health greeting timed out')
-                    probe.settimeout(remaining)
-                    chunk = probe.recv(4097 - len(greeting))
-                    if not chunk:
-                        break
-                    greeting.extend(chunk)
-            if not greeting or len(greeting) > 4096:
-                raise ToolRejected('expected a nonempty health greeting of at most 4096 bytes')
-            observed_health = stage / 'health'
-            observed_health.write_bytes(greeting)
-            argv += ['--ro-bind', str(observed_health), '/run/branchwrite/health']
+            try:
+                with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as probe:
+                    deadline = time.monotonic() + min(3, command.timeout)
+                    probe.settimeout(min(3, command.timeout))
+                    probe.connect(health_socket)
+                    greeting = bytearray()
+                    while len(greeting) <= 4096:
+                        remaining = deadline - time.monotonic()
+                        if remaining <= 0:
+                            raise TimeoutError('health greeting timed out')
+                        probe.settimeout(remaining)
+                        chunk = probe.recv(4097 - len(greeting))
+                        if not chunk:
+                            break
+                        greeting.extend(chunk)
+            except (FileNotFoundError, ConnectionRefusedError, ConnectionResetError, TimeoutError):
+                greeting = b''
+            # With no valid greeting the isolated cat exits nonzero and the model
+            # receives a settled observation of the unavailable service.
+            if 0 < len(greeting) <= 4096:
+                observed_health = stage / 'health'
+                observed_health.write_bytes(greeting)
+                argv += ['--ro-bind', str(observed_health), '/run/branchwrite/health']
         unit = os.environ.get('BW_USER_JOURNAL_UNIT')
         if unit:
             if not re.fullmatch(r'[a-zA-Z0-9][a-zA-Z0-9_.@-]{0,239}\.service', unit):
