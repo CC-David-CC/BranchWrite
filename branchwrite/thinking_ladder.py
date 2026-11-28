@@ -85,6 +85,21 @@ def project_check_decision(current, previous):
                 added=len(now.keys() - before.keys()), removed=len(before.keys() - now.keys()))
 
 
+def checked_retry_rung(mode, rung, failures):
+    """Keep the allowance for measurable progress while charging every retry."""
+    if len(failures) >= len(ladder(mode)):
+        return None
+    if len(failures) >= 2:
+        previous, current = failures[-2:]
+        if (current.get('policy') == 'project-checks-and-finish'
+                and current.get('policy_identity')
+                and previous.get('policy_identity') == current['policy_identity']):
+            delta = project_check_decision(current, previous)
+            if delta['gained'] and not any(delta[k] for k in ('regressed', 'added', 'removed')):
+                return rung
+    return next_attempt(mode, rung, 'verified_failure')
+
+
 def repeated_finish_evidence(previous, current):
     """A failed finish using the very same checked receipts spent its retry."""
     if current.get('policy') != 'project-checks-and-finish' or not current.get('policy_identity'):
@@ -121,14 +136,15 @@ def planning_context(value):
     ownership before admission. Grammar/RNG/parser state still belongs to COW.
     """
     keys={'schema','profile','mode','rung','origin_model_frame','handled_failures'}
-    if type(value) is not dict or set(value)!=keys or type(value['schema']) is not int or value['schema']!=1:
+    if type(value) is not dict or set(value)!=keys or type(value['schema']) is not int or value['schema'] not in (1,2):
         raise ValueError('closed thinking plan context required')
     for name in ('profile','origin_model_frame'):
         if type(value[name]) is not str or re.fullmatch(r'[A-Za-z][A-Za-z0-9_.:-]{0,127}',value[name]) is None:
             raise ValueError('host profile and original model frame required')
     rungs=ladder(value['mode']);index=value['rung'];failures=value['handled_failures']
     if (type(index) is not int or not 0<=index<len(rungs) or type(failures) is not tuple
-            or len(failures)!=index or any(type(op) is not str or re.fullmatch(r'[A-Za-z][A-Za-z0-9_.:-]{0,127}',op) is None for op in failures)
+            or not index<=len(failures)<len(rungs)
+            or (value['schema']==1 and len(failures)!=index) or any(type(op) is not str or re.fullmatch(r'[A-Za-z][A-Za-z0-9_.:-]{0,127}',op) is None for op in failures)
             or len(set(failures))!=len(failures)):
         raise ValueError('thinking rung must match distinct handled host failures')
     return {**value,'handled_failures':tuple(failures)}

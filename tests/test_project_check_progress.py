@@ -90,6 +90,24 @@ class ProjectCheckProgressTests(unittest.TestCase):
         decision = views[-1]['verification']['decision']
         self.assertEqual((decision['gained'], decision['added'], decision['removed']), (0, 1, 1))
 
+    def test_progress_holds_compute_but_consumes_a_retry(self):
+        from branchwrite.thinking_ladder import checked_retry_rung, planning_context
+
+        def verdict(*statuses):
+            return dict(policy='project-checks-and-finish', policy_identity='same',
+                        status='fail', checks=[dict(name=str(i), command='test', status=status)
+                                              for i, status in enumerate(statuses)])
+
+        before = verdict('fail', 'fail', 'pass')
+        progress = verdict('pass', 'fail', 'pass')
+        self.assertEqual(checked_retry_rung('standard', 1, [before, progress]), 1)
+        self.assertEqual(checked_retry_rung('standard', 1, [before, verdict('pass','fail','fail')]), 2)
+        self.assertEqual(checked_retry_rung('standard', 1, [before, dict(progress, policy_identity='other')]), 2)
+        self.assertIsNone(checked_retry_rung('standard', 1, [before, progress] * 2))
+        plan = dict(schema=2, mode='standard', profile='control', origin_model_frame='origin',
+                    rung=1, handled_failures=('first','second'))
+        self.assertEqual(planning_context(plan), plan)
+
     def test_retry_stops_only_for_same_host_failure_receipts(self):
         from branchwrite.thinking_ladder import repeated_finish_evidence
         row = dict(name='test', command='unit', command_frame='act-1', status='fail')

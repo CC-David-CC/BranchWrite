@@ -501,9 +501,9 @@ class Interpreter:
                 raise AdmissionError('retry requires one newly failed current planning attempt')
             if len(failures) >= 2 and ladder_module.repeated_finish_evidence(failures[-2][3], failures[-1][3]):
                 raise ThinkingLadderExhausted('repeated failed finish with identical check receipts; fresh verification evidence required')
-            rung=ladder_module.next_attempt(mode,rung,'verified_failure')
-            if rung is None:raise ThinkingLadderExhausted('all configured thinking rungs failed host verification')
-        context=ladder_module.planning_context(dict(schema=1,profile=profile_name,mode=mode,rung=rung,
+            rung=ladder_module.checked_retry_rung(mode,rung,[entry[3] for entry in failures])
+            if rung is None:raise ThinkingLadderExhausted('configured thinking attempts exhausted after host verification failures')
+        context=ladder_module.planning_context(dict(schema=1 if rung==len(failure_ids) else 2,profile=profile_name,mode=mode,rung=rung,
             origin_model_frame=origin,handled_failures=failure_ids))
         profile={**profile,'grammar_state':ladder_module.ladder(mode)[rung].grammar_state,'planning':context}
         if not retry:
