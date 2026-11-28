@@ -19,7 +19,12 @@ host. Repeat `--host ALIAS` to select existing SSH aliases. The wrapper supplies
 those observations to BranchWrite for the answer.
 
 For `website`, configure a JSON mapping of site names to HTTP or HTTPS URLs
-and pass a question. The process running the wrapper makes the HTTP requests.
+and pass a question. A string URL expects any 2xx status. Use an object with
+`url` and `expected_status` for an exact code, such as 401 on a protected
+page. The observation includes the final HTTP status and URL after redirects
+and records whether the response met that expectation. Checks with no HTTP
+response include the transport error. The process running the wrapper makes
+the HTTP requests.
 For `service-status`, configure a JSON mapping of aliases to local systemd user
 units and select an alias with `--service`. Status also takes a
 question. For an SSH user service, use an object with `host` (an existing
