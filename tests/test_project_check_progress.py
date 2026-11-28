@@ -57,11 +57,13 @@ class ProjectCheckProgressTests(unittest.TestCase):
         self.assertEqual(progress['status'], 'fail')
         self.assertEqual(progress['check_status'], 'pass')
         self.assertTrue(progress['finish_required'])
+        self.assertEqual(progress['decision']['next_action'], 'request_finish')
         self.assertEqual(progress['checks'], [dict(name='content', status='pass', exit_code=0, disposition='exited')])
         self.assertNotIn('command', progress['checks'][0])
         finished, views = self.execute([self.check(), dict(tool='finish', arguments=dict(answer='checked marker contents'))])
         self.assertTrue(finished['verified'])
         self.assertEqual(views[-1]['verification']['status'], 'pass')
+        self.assertEqual(views[-1]['verification']['decision']['next_action'], 'accept_verified_result')
 
     def test_successful_exploration_does_not_become_a_named_check(self):
         result, views = self.execute([dict(tool='run_shell', arguments=dict(command='test -f marker'))])
@@ -80,6 +82,23 @@ class ProjectCheckProgressTests(unittest.TestCase):
         self.assertEqual(views[0]['verification']['check_status'], 'pass')
         self.assertEqual(views[-1]['verification']['check_status'], 'fail')
         self.assertEqual(views[-1]['verification']['checks'][0]['status'], 'fail')
+        decision = views[-1]['verification']['decision']
+        self.assertEqual((decision['next_action'], decision['regressed']), ('recheck_regression', 1))
+
+    def test_changed_check_command_is_new_evidence(self):
+        _, views = self.execute([self.check('exit 7'), self.check('test -f marker')])
+        decision = views[-1]['verification']['decision']
+        self.assertEqual((decision['gained'], decision['added'], decision['removed']), (0, 1, 1))
+
+    def test_retry_stops_only_for_same_host_failure_receipts(self):
+        from branchwrite.thinking_ladder import repeated_finish_evidence
+        row = dict(name='test', command='unit', command_frame='act-1', status='fail')
+        verdict = dict(policy='project-checks-and-finish', policy_identity='project-a',
+                       status='fail', task_verdict='verified_failure', checks=(row,))
+        self.assertTrue(repeated_finish_evidence(verdict, dict(verdict, outcome_operation_id='finish-2')))
+        for changes in [dict(checks=(dict(row, command_frame='act-2'),)), dict(checks=()),
+                        dict(policy_identity='project-b'), dict(task_verdict='tool_progress')]:
+            self.assertFalse(repeated_finish_evidence(verdict, dict(verdict, **changes)))
 
 
 if __name__ == '__main__':

@@ -359,6 +359,8 @@ class Interpreter:
         # Only user-selected checks expose their own names/statuses. Protected
         # inspections and expected-value policies have no detail export here.
         if verdict.get('policy')=='project-checks-and-finish':
+            if 'decision' in verdict:
+                public['decision'] = verdict['decision']
             if 'check_status' in verdict or 'finish_required' in verdict:
                 if verdict.get('check_status') not in ('pass','fail') or type(verdict.get('finish_required')) is not bool:
                     raise AdmissionError('invalid selected-check progress')
@@ -380,6 +382,16 @@ class Interpreter:
 
     def _verification(self,outcome,*,policy='unit-tests-and-finish',frame=None):
         result=self._verification_result(outcome,policy=policy,frame=frame)
+        if (policy == 'project-checks-and-finish' and self._file_policy.progress_feedback
+                and result.get('policy_identity')):
+            previous = None
+            for _, value in reversed(tuple(self._visible_results(frame, ('BindingResult', 'record')))):
+                wire = value.get('value')
+                if (isinstance(wire, tuple) and len(wire) == 2 and wire[0] == 'Verification'
+                        and wire[1].get('policy_identity') == result['policy_identity']):
+                    previous = wire[1]
+                    break
+            result = dict(result, decision=ladder_module.project_check_decision(result, previous))
         return dict(result,task_verdict=ladder_module.task_verdict(outcome,result),
                     outcome_operation_id=outcome.get('operation_id'))
 
@@ -477,7 +489,7 @@ class Interpreter:
                         or proposed_tool!='finish' or proposed_args!=tool_plan[4]):
                     raise AdmissionError('failed finish differs from its original model proposal')
                 if operation not in seen:
-                    seen.add(operation);failures.append((operation,witness,model))
+                    seen.add(operation);failures.append((operation,witness,model,verdict))
         handled=() if previous is None else previous['context']['handled_failures']
         failure_ids=tuple(row[0] for row in failures)
         if handled!=failure_ids[:len(handled)]:
@@ -487,6 +499,8 @@ class Interpreter:
         if retry:
             if len(failure_ids)!=len(handled)+1 or failures[-1][2]['frame']['id']!=previous['frame']['id']:
                 raise AdmissionError('retry requires one newly failed current planning attempt')
+            if len(failures) >= 2 and ladder_module.repeated_finish_evidence(failures[-2][3], failures[-1][3]):
+                raise ThinkingLadderExhausted('repeated failed finish with identical check receipts; fresh verification evidence required')
             rung=ladder_module.next_attempt(mode,rung,'verified_failure')
             if rung is None:raise ThinkingLadderExhausted('all configured thinking rungs failed host verification')
         context=ladder_module.planning_context(dict(schema=1,profile=profile_name,mode=mode,rung=rung,

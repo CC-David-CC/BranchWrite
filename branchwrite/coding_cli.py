@@ -152,7 +152,7 @@ def build_launch(project,task,connection,*,branch,project_files=False,read_paths
         verification=dict(schema=1,commands=[dict(command=c,disposition='exited',exit_code=0) for c in test_commands]))
     if project_files:
         config['grant']['project_files']=True
-        config['verification']=dict(schema=1,selected_checks=True)
+        config['verification']=dict(schema=1,selected_checks=True,progress_feedback=True)
         if cad is None and blender is None:
             config['profiles']['project-views']=dict(kind='image-feedback',source='current')
     if cad is not None and blender is not None:raise ValueError('choose one fixed-domain acceptance policy per run; other tools retain their observations')

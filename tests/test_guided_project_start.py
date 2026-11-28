@@ -25,7 +25,7 @@ class GuidedProjectStartTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as td:
             launch=coding_cli.build_launch(td,'Make a page',CONNECTION,branch='new-project',project_files=True)
             self.assertTrue(launch['config']['grant']['project_files'])
-            self.assertEqual(launch['config']['verification'],dict(schema=1,selected_checks=True))
+            self.assertEqual(launch['config']['verification'],dict(schema=1,selected_checks=True,progress_feedback=True))
             self.assertIn('project-checks-and-finish',launch['program'])
             coding_cli._validate(launch)
             state=Path(td).parent/(Path(td).name+'-state')

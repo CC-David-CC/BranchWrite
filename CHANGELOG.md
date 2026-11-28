@@ -34,3 +34,9 @@
 - --save-api explicitly enables private credential storage for connect/start; the bare flag starts the guided client.
 - Reconnecting without --save-api removes an old saved key before publishing new server settings.
 - This branch does not incorporate the separate dev30 project-context work.
+
+### Project check feedback and retry budgets
+
+New project-file coding runs include a host decision in the verification feedback after each tool result. It identifies the next step and counts checks that gained, regressed, stayed passing, stayed failing, appeared, or disappeared. Comparisons use the check name or remote target together with its command. An edit can invalidate a previously passing receipt, so a regression asks for a fresh check. A finish request still requires verification against current files.
+
+The thinking ladder stops escalating after two failed finish attempts present identical selected-check receipts and verification evidence. A newly executed check has a new frame and remains eligible for another attempt. Reopening a ledger requires the interpreter build recorded by that run.

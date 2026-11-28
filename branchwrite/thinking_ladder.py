@@ -57,6 +57,50 @@ def task_verdict(outcome,verification):
     if not complete:return 'tool_progress'
     return 'verified_pass' if verification['status']=='pass' else 'verified_failure'
 
+def project_check_decision(current, previous):
+    """Route a checked completion using comparable host-selected commands."""
+    def statuses(verdict):
+        return {(group, row[label], row['command']): row['status']
+                for group, label in (('checks', 'name'), ('remote_checks', 'target'))
+                for row in verdict.get(group, ())}
+
+    now = statuses(current)
+    before = statuses(previous or {})
+    shared = now.keys() & before.keys()
+    gained = sum(before[k] == 'fail' and now[k] == 'pass' for k in shared)
+    lost = sum(before[k] == 'pass' and now[k] == 'fail' for k in shared)
+    if current['status'] == 'pass':
+        action = 'accept_verified_result'
+    elif current.get('check_status') == 'pass':
+        action = 'request_finish'
+    elif lost:
+        action = 'recheck_regression'
+    elif 'fail' in now.values():
+        action = 'inspect_failed_or_stale_check'
+    else:
+        action = 'collect_missing_evidence'
+    return dict(next_action=action, gained=gained, regressed=lost,
+                retained=sum(before[k] == now[k] == 'pass' for k in shared),
+                still_failing=sum(before[k] == now[k] == 'fail' for k in shared),
+                added=len(now.keys() - before.keys()), removed=len(before.keys() - now.keys()))
+
+
+def repeated_finish_evidence(previous, current):
+    """A failed finish using the very same checked receipts spent its retry."""
+    if current.get('policy') != 'project-checks-and-finish' or not current.get('policy_identity'):
+        return False
+    if previous.get('policy_identity') != current['policy_identity']:
+        return False
+    groups = ('checks', 'remote_checks')
+    rows = [row for group in groups for row in current.get(group, ())]
+    if not rows or not all(row.get('command_frame') for row in rows):
+        return False
+    keys = (*groups, 'status', 'reason', 'local_checks_required',
+            'remote_targets_requiring_checks', 'pdf_documents')
+    return (previous.get('task_verdict') == current.get('task_verdict') == 'verified_failure'
+            and all(previous.get(key) == current.get(key) for key in keys))
+
+
 def recovery_guidance(goal,observations):
     if (type(goal) is not str or type(observations) is not str
             or not goal or max(len(goal.encode()),len(observations.encode()))>32768):
