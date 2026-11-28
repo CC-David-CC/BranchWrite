@@ -122,7 +122,9 @@ def main():
         with (project / 'service.json').open('w') as stream:
             subprocess.run([sys.executable, str(controller), str(args.services), args.service, 'status'],
                            stdout=stream, check=True)
-    print(report(args.connection, args.output, files, args.question))
+    answer = report(args.connection, args.output, files, args.question)
+    (args.output / 'answer.txt').write_text(answer + '\n', encoding='utf-8')
+    print(answer)
 
 
 if __name__ == '__main__':
