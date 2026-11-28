@@ -364,3 +364,15 @@ observation by running exactly `cat /run/branchwrite/health`. The host connects,
 reads up to 4096 bytes through EOF within three seconds, and supplies those bytes
 as a read-only file for that command. The service must send its greeting on
 connection. The shell receives no socket handle.
+
+### Verifying a reported value
+
+For an inspection with a known answer, use a read-only file grant and the
+`file-readback-and-finish` contract in the workflow. In the host run config,
+set `verification.files` to the expected path and file SHA-256 as usual.
+Add `verification.answer_sha256` containing the lowercase SHA-256 of the exact
+UTF-8 answer bytes (including a trailing newline only when required).
+Completion requires both a visible read of the expected current file and a
+visible finish receipt whose answer matches. For example, a request for a port
+can require the digits alone. A finish containing `ok` then fails even after
+the correct file was read.

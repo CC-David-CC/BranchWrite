@@ -44,6 +44,21 @@ class FileCompletionTests(unittest.TestCase):
   (self.executor.workspace/'note.txt').write_bytes(self.expected)
   runtime=self.runtime();runtime.start(self.program(('finish',)),self.bindings())
   self.assertFalse(runtime.run().value['verified'])
+ def check_reported_port(self, answer, expected):
+  (self.executor.workspace/'note.txt').write_bytes(b'port=9421\n')
+  self.registry=ToolRegistry(self.executor, Grant((),False,read_paths=('note.txt',)))
+  spec=dict(schema=1,files=[dict(path='note.txt',sha256=hashlib.sha256(b'port=9421\n').hexdigest())],
+            answer_sha256=hashlib.sha256(b'9421').hexdigest())
+  bindings=self.bindings()
+  bindings['finish']=Value('ToolProposal',json.dumps(dict(tool='finish',arguments=dict(answer=answer))))
+  runtime=self.runtime(spec);runtime.start(self.program(('read','finish')),bindings)
+  result=runtime.run().value
+  self.assertEqual(result['verified'],expected)
+  self.assertEqual(result['bindings']['verified'][1]['answer_matched'],expected)
+ def test_read_only_inspection_rejects_generic_finish(self):
+  self.check_reported_port('ok',False)
+ def test_read_only_inspection_verifies_exact_answer(self):
+  self.check_reported_port('9421',True)
  def test_wrong_expected_hash_fails(self):
   spec=copy.deepcopy(self.spec);spec['files'][0]['sha256']='0'*64
   runtime=self.runtime(spec);runtime.start(self.program(),self.bindings());self.assertFalse(runtime.run().value['verified'])

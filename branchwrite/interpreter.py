@@ -408,7 +408,16 @@ class Interpreter:
                         reason=('selected checks passed on current files; request finish after confirming they cover the task'
                             if checked['status']=='pass' else checked['reason']))
                 return dict(status='fail',policy=policy,reason='explicit finish request required')
-            return self._file_policy.verify(self.registry,self.kernel.log,self._visible_tool_outcomes(frame))
+            visible = self._visible_tool_outcomes(frame)
+            checked = self._file_policy.verify(self.registry, self.kernel.log, visible)
+            if isinstance(self._file_policy, FileReadbackPolicy) and self._file_policy.answer_sha256 is not None:
+                matched = any(value == outcome and value['tool'] == 'finish'
+                              and value['stdout'][0] == self._file_policy.answer_sha256
+                              for _, value in visible)
+                checked['answer_matched'] = matched
+                if not matched:
+                    checked.update(status='fail', reason='Reported answer differs from the host expectation or lacks a visible finish receipt')
+            return checked
         if policy!='unit-tests-and-finish':raise AdmissionError('unsupported verifier contract')
         # This explicitly named policy checks the actual registered unit-test
         # receipt and current bytes. It is not universal semantic acceptance or

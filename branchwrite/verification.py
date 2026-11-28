@@ -13,11 +13,15 @@ from .records import Artifact,encode,decode
 class FileReadbackPolicy:
     files: tuple
     modes: tuple = ()
+    answer_sha256: str | None = None
 
     @classmethod
     def admit(cls,spec,registry):
-        if type(spec) is not dict or set(spec)!={'schema','files'} or type(spec['schema']) is not int or spec['schema']!=1:
+        if type(spec) is not dict or set(spec) not in ({'schema','files'}, {'schema','files','answer_sha256'}) or type(spec['schema']) is not int or spec['schema']!=1:
             raise ValueError('closed file verification schema required')
+        answer = spec.get('answer_sha256')
+        if 'answer_sha256' in spec and (type(answer) is not str or not re.fullmatch('[0-9a-f]{64}', answer)):
+            raise ValueError('lowercase SHA256 of the expected finish answer required')
         entries=spec['files']
         if type(entries) is not list or not 1<=len(entries)<=64:raise ValueError('one to64 file expectations required')
         files=[];modes=[]
@@ -34,13 +38,15 @@ class FileReadbackPolicy:
                 modes.append((path,mode))
             files.append((path,digest))
         if len({p for p,_ in files})!=len(files):raise ValueError('duplicate verification path')
-        return cls(tuple(sorted(files)),tuple(sorted(modes)))
+        return cls(tuple(sorted(files)),tuple(sorted(modes)),answer)
 
     @property
     def identity(self):
         # Existing byte-only policies keep their original identity and receipts.
         value=(('bw.file-readback-policy.v2',self.files,self.modes) if self.modes
                else ('bw.file-readback-policy.v1',self.files))
+        if self.answer_sha256 is not None:
+            value = ('bw.file-readback-policy.v3', self.files, self.modes, self.answer_sha256)
         return sha256(encode(value)).hexdigest()
 
     def verify(self,registry,log,outcomes):
