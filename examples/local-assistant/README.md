@@ -36,7 +36,10 @@ question. For an SSH user service, use an object with `host` (an existing
 SSH alias) and `unit` in place of the local unit string. A service object
 can set `actions` to a list containing `start`, `stop`, or both. Use
 `"actions": []` for a status-only service and `"host": null` for a local
-service object. Existing service mappings allow both changes by default.
+service object. Existing user service mappings allow both changes by default.
+Set `"scope": "system"` to address a system unit. System mappings default to
+status-only. Explicit changes use the account's existing systemd permissions
+with password prompts disabled.
 
 Use `overview` to ask one question across fresh hardware and website
 observations. It uses the same host and site settings as the individual

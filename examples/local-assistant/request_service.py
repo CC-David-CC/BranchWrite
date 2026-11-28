@@ -26,7 +26,7 @@ def transition(connection, output, config, alias, action):
     verify_request(connection, output, expected,
                    f'Request a {action} of the {alias} service via the operations guide. Verify and finish.')
     now = json.loads(subprocess.check_output([*target, 'status'], text=True))
-    if now['before'] != before['before'] or (now['host'], now['unit']) != (before['host'], before['unit']):
+    if any(now[field] != before[field] for field in ('before', 'host', 'unit', 'scope')):
         raise RuntimeError('Service state changed while the request was being prepared')
     intent = {'service': alias, 'action': action, 'observation': now}
     (output / 'service-intent.json').write_text(json.dumps(intent, indent=2) + '\n')
@@ -45,26 +45,27 @@ def reconcile(directory):
     alias, action = intent['service'], intent['action']
     if action not in ('start', 'stop'):
         raise ValueError('Invalid action in saved service intent')
-    host, unit = load_service(directory / 'service-map.json', alias, 'status')
+    host, unit, scope = load_service(directory / 'service-map.json', alias, 'status')
     before = intent['observation']
-    if (before['alias'], before['host'], before['unit']) != (alias, host, unit):
+    target = (alias, host, unit, scope)
+    if (before['alias'], before['host'], before['unit'], before.get('scope', 'user')) != target:
         raise ValueError('Saved service mapping differs from the original intent')
     receipt_path = directory / 'service-receipt.json'
     original_receipt = json.loads(receipt_path.read_text()) if receipt_path.exists() else None
     if original_receipt is not None and (
         original_receipt['alias'], original_receipt['host'], original_receipt['unit'],
-        original_receipt['action'],
-    ) != (alias, host, unit, action):
+        original_receipt.get('scope', 'user'), original_receipt['action'],
+    ) != (*target, action):
         raise ValueError('Saved receipt differs from the original intent')
 
     current = None
     observation_error = None
     try:
-        current = observe(host, unit)
+        current = observe(host, unit, scope)
     except (OSError, RuntimeError, subprocess.TimeoutExpired) as error:
         observation_error = str(error)
     desired = {'start': 'active', 'stop': 'inactive'}[action]
-    return dict(alias=alias, host=host, unit=unit, action=action,
+    return dict(alias=alias, host=host, unit=unit, scope=scope, action=action,
                 before=before['after'], current=current, desired_state=desired,
                 desired_state_observed=None if current is None else current['ActiveState'] == desired,
                 original_receipt=original_receipt, observation_error=observation_error,
