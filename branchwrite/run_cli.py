@@ -135,6 +135,8 @@ def _config(text,*,prepared_prefix=False):
         if type(grant[name]) is not list or any(type(v) is not str for v in grant[name]):raise AdmissionError('grant paths must be string lists')
     names=grant.get('remote_targets',[])
     if type(names) is not list or any(type(v) is not str for v in names):raise AdmissionError('explicit remote target name grants required')
+    if names and config.get('verification') == dict(schema=1, read_only=True):
+        raise AdmissionError('read-only configuration cannot grant remote operations')
     from .remote_config import validate_targets
     try:remotes=validate_targets(config.get('remotes',{}))
     except (ValueError,TypeError) as error:raise AdmissionError('invalid remote capability configuration') from error

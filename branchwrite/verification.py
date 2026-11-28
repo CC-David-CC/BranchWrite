@@ -607,6 +607,8 @@ class ReadOnlyPolicy:
         if spec!={'schema':1,'read_only':True} or type(spec.get('schema')) is not int:
             raise ValueError('closed read-only policy required')
         grant=registry._grant
+        if grant.remote_targets:
+            raise ValueError('read-only configuration cannot grant remote operations')
         if registry._cad is not None or registry._blender is not None or registry._pdf is not None:raise ValueError('read-only policy cannot admit CAD, Blender or PDF execution')
         if (grant.project_files or grant.edit_paths or grant.create_paths or grant.mode_paths
                 or grant.allow_shell or grant.allow_tests or grant.output_paths or grant.command_names):
