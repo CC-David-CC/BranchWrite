@@ -357,3 +357,10 @@ systemd user service name before launching BranchWrite. Each project command
 can then read a fresh, read-only snapshot at `/run/branchwrite/unit-journal`.
 The snapshot contains up to 40 entries from that unit. Captures reaching
 256 KiB are rejected. The operator selects the unit on the execution host.
+
+For a greeting-based health check, the operator can set `BW_HEALTH_UNIX_SOCKET`
+to the absolute path of a local Unix stream socket. The model requests a fresh
+observation by running exactly `cat /run/branchwrite/health`. The host connects,
+reads up to 4096 bytes through EOF within three seconds, and supplies those bytes
+as a read-only file for that command. The service must send its greeting on
+connection. The shell receives no socket handle.

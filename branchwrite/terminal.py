@@ -6,7 +6,7 @@ receipt boundary. Writes use separate granted file tools; this is not an admin
 capability or persistent terminal session. Writable shells need separate scopes.
 """
 from dataclasses import dataclass,field
-import base64,hashlib,json,math,os,re,stat,subprocess,tempfile,time
+import base64,hashlib,json,math,os,re,socket,stat,subprocess,tempfile,time
 from pathlib import Path
 from .execution import ToolRejected,ToolResult,Executor,_operation_id,_MAX_CAPTURE_BYTES
 
@@ -135,6 +135,30 @@ def _execute_argv(executor,operation_id,grant,command,command_argv):
             if not node.is_absolute() or not node.is_file() or not os.access(node, os.X_OK):
                 raise ToolRejected('BW_NODE_EXECUTABLE must name an absolute executable file')
             argv += ['--ro-bind', str(node.resolve(strict=True)), '/runtime/node']
+        health_socket = os.environ.get('BW_HEALTH_UNIX_SOCKET')
+        if health_socket and command_argv == ('/usr/bin/bash', '--noprofile', '--norc', '-c',
+                                              'cat /run/branchwrite/health'):
+            if not Path(health_socket).is_absolute():
+                raise ToolRejected('BW_HEALTH_UNIX_SOCKET requires an absolute socket path')
+            with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as probe:
+                deadline = time.monotonic() + min(3, command.timeout)
+                probe.settimeout(min(3, command.timeout))
+                probe.connect(health_socket)
+                greeting = bytearray()
+                while len(greeting) <= 4096:
+                    remaining = deadline - time.monotonic()
+                    if remaining <= 0:
+                        raise ToolRejected('health greeting timed out')
+                    probe.settimeout(remaining)
+                    chunk = probe.recv(4097 - len(greeting))
+                    if not chunk:
+                        break
+                    greeting.extend(chunk)
+            if not greeting or len(greeting) > 4096:
+                raise ToolRejected('expected a nonempty health greeting of at most 4096 bytes')
+            observed_health = stage / 'health'
+            observed_health.write_bytes(greeting)
+            argv += ['--ro-bind', str(observed_health), '/run/branchwrite/health']
         unit = os.environ.get('BW_USER_JOURNAL_UNIT')
         if unit:
             if not re.fullmatch(r'[a-zA-Z0-9][a-zA-Z0-9_.@-]{0,239}\.service', unit):
