@@ -1,0 +1,36 @@
+# BranchWrite local assistant
+
+Run `ask_local.py` with the Python interpreter that has BranchWrite installed.
+Supply the pinned CoW connection profile and set `BW_COW_API_KEY` through your
+usual local credential mechanism. Each run takes a new output directory for
+observations, the BranchWrite ledger, and any host receipt.
+
+```sh
+python examples/local-assistant/ask_local.py --connection /path/to/cow.json \
+  --output ./hardware-run hardware 'How much VRAM does llm-60 have per GPU?'
+```
+
+The hardware collector uses the existing SSH aliases `llm-60`, `llm-49`, and
+`r730`. It records a fresh timestamp, CPU, RAM, GPUs, and disk inventory on each
+host. The wrapper supplies those observations to BranchWrite for the answer.
+
+For `website`, pass `--sites` with a JSON mapping of site names to HTTP or HTTPS
+URLs and a question. The process running the wrapper makes the HTTP requests.
+For `service-status`, pass `--services` with a JSON mapping of aliases to local
+systemd user units and select an alias with `--service`. Status also takes a
+question.
+
+For `service-start` and `service-stop`, the explicit CLI action selects the
+transition. BranchWrite records and verifies a matching request. The host
+rechecks the service observation and runs the configured action only if it
+still matches. The host receipt includes before and after state.
+
+For `package-install`, pass `--packages` and `--package` to select an entry with
+`package`, `version`, `wheel`, and `sha256` fields. Wheel paths can be absolute
+or relative to the config file. After verifying the request and wheel digest,
+the host installs into a new environment under the run directory and checks
+the installed package with that environment's interpreter.
+
+The verified service transitions used disposable local user units, the HTTP
+run used a loopback test site, and the package run used a pinned offline wheel.
+Production service mappings and website URLs are owner configuration.
