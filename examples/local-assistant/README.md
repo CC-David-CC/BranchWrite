@@ -33,9 +33,11 @@ and records whether the response met that expectation. Checks with no HTTP
 response include the transport error. The process running the wrapper makes
 the HTTP requests.
 For `service-status`, configure a JSON mapping of aliases to local systemd user
-units and select an alias with `--service`. Status also takes a
-question. For an SSH user service, use an object with `host` (an existing
-SSH alias) and `unit` in place of the local unit string. A service object
+units and select an alias with `--service`. Status also takes a question.
+Observations include the systemd load state, so a missing unit can be
+distinguished from a loaded unit that is inactive. For an SSH user service,
+use an object with `host` (an existing SSH alias) and `unit` in place of
+the local unit string. A service object
 can set `actions` to a list containing `start`, `stop`, or both. Use
 `"actions": []` for a status-only service and `"host": null` for a local
 service object. Existing user service mappings allow both changes by default.

@@ -19,13 +19,13 @@ def systemctl(host, *args, scope='user'):
 
 
 def observe(host, unit, scope='user'):
-    result = systemctl(host, 'show', '-p', 'ActiveState,SubState,MainPID,InvocationID', '--', unit,
+    result = systemctl(host, 'show', '-p', 'LoadState,ActiveState,SubState,MainPID,InvocationID', '--', unit,
                        scope=scope)
     if result.returncode:
         raise RuntimeError(result.stderr.strip())
     state = dict(line.split('=', 1) for line in result.stdout.splitlines() if '=' in line)
-    if not state.get('ActiveState'):
-        raise RuntimeError('systemctl did not return ActiveState')
+    if not state.get('LoadState') or not state.get('ActiveState'):
+        raise RuntimeError('systemctl did not return LoadState and ActiveState')
     return state
 
 
