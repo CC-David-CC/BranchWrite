@@ -9,6 +9,7 @@ import os
 from pathlib import Path
 from .client_setup import key_for_connection
 import stat
+import sys
 import time
 from contextlib import ExitStack
 from .records import RuntimeLog,Artifact,decode
@@ -321,7 +322,9 @@ def execute(command,source,config_text,state,*,max_steps,prepared_prefix=False,c
         from .blender_tools import load_blender_config
         blender=load_blender_config(config['blender']) if 'blender' in config else None
         from .pdf_tools import PdfCapability
-        pdf=PdfCapability() if grant.project_files else None
+        # The PDF worker pins its dedicated Python environment. A source
+        # checkout running under system Python can still serve ordinary projects.
+        pdf = PdfCapability() if grant.project_files and sys.prefix != sys.base_prefix else None
         registry=ToolRegistry(executor,grant,remote_targets=remote_targets,cad=cad,blender=blender,pdf=pdf);adapter=None
         parallel={}
         if 'exploration' in config:

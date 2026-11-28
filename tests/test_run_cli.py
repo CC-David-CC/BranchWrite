@@ -21,6 +21,15 @@ class RunCliTests(unittest.TestCase):
   second=self.cli(*args);self.assertEqual(second.returncode,0,second.stderr);self.assertEqual(json.loads(second.stdout),report)
   after=(self.state/'ledger/events.bwl').read_bytes() if (self.state/'ledger/events.bwl').exists() else tuple((q.name,q.read_bytes()) for q in (self.state/'ledger').iterdir() if q.is_file())
   self.assertEqual(before,after)
+ def test_system_python_project_files_can_run_without_pdf_environment(self):
+  self.cfg['grant'].update(project_files=True,allow_tests=False,allow_shell=True)
+  self.cfg['shell']=dict(timeout=2)
+  self.cfg['bindings']['read']=dict(type='ToolProposal',value=json.dumps(dict(tool='read_file',arguments=dict(path='tests/test_new.py'))))
+  self.write('FLOW job\nPLAN p from=read against=world -> plan\nACT read plan=plan -> outcome\nEND\n')
+  result=subprocess.run([sys._base_executable,'-B','-m','branchwrite','run',str(self.program),
+                         '--config',str(self.config),'--state',str(self.state)],capture_output=True,text=True,timeout=20)
+  self.assertEqual(result.returncode,1,result.stderr)
+  self.assertEqual(json.loads(result.stdout)['status'],'complete')
  def test_step_then_new_process_run_resumes_same_ledger(self):
   self.write('FLOW job\nTEXT task\n|Hello\nEND\nEND\n')
   stepped=self.cli('step',str(self.program),'--config',str(self.config),'--state',str(self.state));self.assertEqual(stepped.returncode,3,stepped.stderr)
