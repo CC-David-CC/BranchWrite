@@ -52,8 +52,10 @@ an HTTP status alone cannot establish what caused a website failure.
 For `service-start` and `service-stop`, the explicit CLI action selects the
 transition. BranchWrite records and verifies a matching request. The host
 rechecks the service observation and runs the configured action only if it
-still matches. The run records an intent before issuing the command and a
-receipt with before and after state. If SSH loses the reply or the command
+still matches. The run records an intent before issuing the command. The
+controller compares its own observation with that intent, including the
+systemd invocation and PID. A mismatch produces a `precondition_changed`
+receipt without changing the service. Receipts include before and after state. If SSH loses the reply or the command
 times out, the controller reads the live state once. The receipt reports
 whether the desired state was observed and retains the uncertain command
 outcome. The CLI exits with an error in that case. A pending intent without

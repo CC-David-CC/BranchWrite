@@ -58,7 +58,10 @@ def main():
     parser.add_argument('config', type=Path)
     parser.add_argument('alias')
     parser.add_argument('action', choices=('status', 'start', 'stop'))
+    parser.add_argument('--expected-intent', type=Path, help='require the saved service observation')
     args = parser.parse_args()
+    if args.expected_intent is not None and args.action == 'status':
+        parser.error('--expected-intent applies only to start or stop')
     try:
         host, unit, scope = load_service(args.config, args.alias, args.action)
     except ValueError as error:
@@ -66,11 +69,21 @@ def main():
     before = observe(host, unit, scope)
     receipt = dict(alias=args.alias, unit=unit, host=host, scope=scope, action=args.action,
                    before=before, after=before, exit_code=None, verified=True)
-    if args.action != 'status':
+    if args.expected_intent is not None and not matches_intent(args.expected_intent, receipt):
+        receipt.update(after=before, verified=False, outcome='precondition_changed')
+    elif args.action != 'status':
         receipt.update(apply_transition(host, unit, args.action, scope))
     receipt['observed_at'] = datetime.now(timezone.utc).isoformat()
     print(json.dumps(receipt))
     return 0 if receipt['verified'] else 1
+
+
+def matches_intent(path, receipt):
+    intent = json.loads(path.read_text())
+    observation = intent['observation']
+    return (intent['service'] == receipt['alias'] and intent['action'] == receipt['action']
+            and all(observation[field] == receipt[field] for field in ('alias', 'host', 'unit', 'scope'))
+            and observation['after'] == receipt['before'])
 
 
 def apply_transition(host, unit, action, scope='user'):

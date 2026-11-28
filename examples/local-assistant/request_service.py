@@ -29,8 +29,10 @@ def transition(connection, output, config, alias, action):
     if any(now[field] != before[field] for field in ('before', 'host', 'unit', 'scope')):
         raise RuntimeError('Service state changed while the request was being prepared')
     intent = {'service': alias, 'action': action, 'observation': now}
-    (output / 'service-intent.json').write_text(json.dumps(intent, indent=2) + '\n')
-    result = subprocess.run([*target, action], capture_output=True, text=True, check=False)
+    intent_path = output / 'service-intent.json'
+    intent_path.write_text(json.dumps(intent, indent=2) + '\n')
+    result = subprocess.run([*target, action, '--expected-intent', str(intent_path)],
+                            capture_output=True, text=True, check=False)
     try:
         receipt = json.loads(result.stdout)
     except json.JSONDecodeError as error:
