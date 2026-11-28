@@ -12,6 +12,7 @@ from check_sites import inspect
 from collect import HOSTS
 from report_observations import report
 from request_service import reconcile, transition
+from request_environment import create_environment
 from request_install import install
 
 
@@ -25,7 +26,11 @@ def main():
     parser.add_argument('--service', help='configured service alias to inspect')
     parser.add_argument('--packages', type=Path, help='local JSON mapping aliases to pinned wheels')
     parser.add_argument('--package', help='configured installation alias')
-    parser.add_argument('workflow', choices=('hardware', 'website', 'service-status', 'service-start', 'service-stop', 'service-reconcile', 'package-install'))
+    parser.add_argument('--environment-tool', choices=('uv', 'venv'), default='uv',
+                        help='environment manager for environment-create')
+    parser.add_argument('workflow', choices=('hardware', 'website', 'service-status', 'service-start',
+                                            'service-stop', 'service-reconcile', 'package-install',
+                                            'environment-create'))
     parser.add_argument('question', nargs='?')
     args = parser.parse_args()
     if args.workflow == 'service-reconcile':
@@ -59,9 +64,14 @@ def main():
     for path in required:
         if not path.is_file():
             parser.error(f'configuration file not found: {path}')
-    if not is_action and not is_install and not args.question:
+    is_environment = args.workflow == 'environment-create'
+    if not (is_action or is_install or is_environment) and not args.question:
         parser.error('a reporting question is required')
     args.output.mkdir(mode=0o700)
+    if is_environment:
+        receipt = create_environment(args.connection, args.output, args.environment_tool)
+        print(json.dumps(receipt, indent=2))
+        return
     if is_install:
         print(json.dumps(install(args.connection, args.output, args.packages, args.package), indent=2))
         return

@@ -47,6 +47,15 @@ state of the saved target. The report includes the original receipt if
 available and says whether the desired state is currently visible. The
 original run supplies the target. This command only issues a status query.
 
+For `environment-create`, choose `--environment-tool uv` (the default) or
+`--environment-tool venv`. The verified request creates an environment under
+the run directory, then executes its Python interpreter to verify isolation.
+The receipt records the interpreter path and Python version.
+
+```sh
+python examples/local-assistant/ask_local.py --output ./project-env --environment-tool venv environment-create
+```
+
 For `package-install`, pass `--packages` and `--package` to select an entry with
 `package`, `version`, `wheel`, and `sha256` fields. Wheel paths can be absolute
 or relative to the config file. A direct HTTPS wheel URL is also supported.
