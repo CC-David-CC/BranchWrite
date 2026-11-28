@@ -82,8 +82,12 @@ After verifying the request and wheel digest, the host installs into a new
 environment under the run directory and checks the installed package with
 that environment's interpreter. The default installer is `uv`. Pass
 `--environment-tool venv` to use standard Python `venv` and its own `pip`.
-Both installers use only the staged wheel. The receipt identifies the
-installer and verified version.
+Both installers use only the staged wheels. An optional `dependencies` list
+accepts additional entries with the same four fields. Pin the complete
+dependency set. BranchWrite includes those versions in the verified request.
+The host checks every wheel digest, verifies all installed versions, and
+runs the installer’s dependency check. The receipt records the installer
+and the wheel hashes.
 
 The verified service transitions used disposable local user units, the HTTP
 run used a loopback test site, and the package run used a pinned offline wheel.
