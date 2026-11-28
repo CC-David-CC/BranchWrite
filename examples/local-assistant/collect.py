@@ -13,10 +13,19 @@ date -u +%FT%TZ
 hostname
 lscpu | grep -E '^Model name:|^CPU\(s\):'
 grep '^MemTotal:' /proc/meminfo
-if ! nvidia-smi --query-gpu=index,name,memory.total --format=csv,noheader; then
-    echo 'GPU inventory unavailable (nvidia-smi did not succeed)'
+if nvidia-smi --query-gpu=index,name,memory.total --format=csv,noheader; then
+    echo 'GPU activity snapshot (index, memory used, utilization):'
+    if ! nvidia-smi --query-gpu=index,memory.used,utilization.gpu --format=csv,noheader; then
+        echo 'GPU activity unavailable (nvidia-smi did not succeed)'
+    fi
+else
+    echo 'GPU inventory and activity unavailable (nvidia-smi did not succeed)'
 fi
 lsblk -d -e 7 -o NAME,SIZE,TYPE
+echo 'Root filesystem snapshot:'
+if ! df -hP /; then
+    echo 'Root filesystem usage unavailable (df did not succeed)'
+fi
 """
 
 
