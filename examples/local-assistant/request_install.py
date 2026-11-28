@@ -5,6 +5,7 @@ from pathlib import Path
 import re
 import shutil
 import subprocess
+import sys
 from urllib.parse import urlsplit
 from urllib.request import HTTPRedirectHandler, build_opener
 
@@ -16,7 +17,7 @@ class DirectWheelDownload(HTTPRedirectHandler):
         return None
 
 
-def install(connection, output, config, alias):
+def install(connection, output, config, alias, *, tool="uv"):
     entry = json.loads(config.read_text())[alias]
     digest = entry['sha256']
     if not re.fullmatch(r'[0-9a-f]{64}', digest):
@@ -51,10 +52,22 @@ def install(connection, output, config, alias):
                    f"Request installation of {entry['package']} {entry['version']} in {alias}. Verify and finish.")
     environment = output.resolve() / 'environment/.venv'
     python = environment / 'bin/python'
+    if tool == 'venv':
+        pip = [str(python), '-I', '-m', 'pip', '--isolated', '--disable-pip-version-check']
+        commands = (
+            [sys.executable, '-m', 'venv', str(environment)],
+            [*pip, 'install', '--no-index', '--no-deps', str(staged)],
+            [*pip, 'check'],
+        )
+    else:
+        pip = ['uv', 'pip']
+        commands = (
+            ['uv', 'venv', '--offline', str(environment)],
+            [*pip, 'install', '--offline', '--no-deps', '--python', str(python), str(staged)],
+            [*pip, 'check', '--python', str(python)],
+        )
     with (output / 'install.log').open('w') as log:
-        for command in (['uv', 'venv', '--offline', str(environment)],
-                        ['uv', 'pip', 'install', '--offline', '--no-deps', '--python', str(python), str(staged)],
-                        ['uv', 'pip', 'check', '--python', str(python)]):
+        for command in commands:
             subprocess.run(command, check=True, stdout=log, stderr=subprocess.STDOUT, timeout=60)
     probe = (
         'import importlib.metadata as m,json,sys; '
@@ -64,6 +77,7 @@ def install(connection, output, config, alias):
         [str(python), '-I', '-c', probe, entry['package']], text=True, timeout=15))
     if actual != {'version': entry['version'], 'executable': str(python), 'prefix': str(environment)}:
         raise RuntimeError('Installed package or interpreter differs from requested environment')
-    receipt = dict(expected, executable=str(python), wheel_sha256=actual_sha, verified=True)
+    receipt = dict(expected, executable=str(python), wheel_sha256=actual_sha,
+                   installer='pip' if tool == 'venv' else 'uv', verified=True)
     (output / 'install-receipt.json').write_text(json.dumps(receipt, indent=2) + '\n')
     return receipt

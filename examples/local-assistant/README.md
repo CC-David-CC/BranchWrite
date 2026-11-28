@@ -60,8 +60,12 @@ For `package-install`, pass `--packages` and `--package` to select an entry with
 `package`, `version`, `wheel`, and `sha256` fields. Wheel paths can be absolute
 or relative to the config file. A direct HTTPS wheel URL is also supported.
 The download must match the configured SHA-256 and redirects are rejected.
-After verifying the request and wheel digest, the host installs into a new environment under the run directory and checks
-the installed package with that environment's interpreter.
+After verifying the request and wheel digest, the host installs into a new
+environment under the run directory and checks the installed package with
+that environment's interpreter. The default installer is `uv`. Pass
+`--environment-tool venv` to use standard Python `venv` and its own `pip`.
+Both installers use only the staged wheel. The receipt identifies the
+installer and verified version.
 
 The verified service transitions used disposable local user units, the HTTP
 run used a loopback test site, and the package run used a pinned offline wheel.

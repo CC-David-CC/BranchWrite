@@ -27,7 +27,7 @@ def main():
     parser.add_argument('--packages', type=Path, help='local JSON mapping aliases to pinned wheels')
     parser.add_argument('--package', help='configured installation alias')
     parser.add_argument('--environment-tool', choices=('uv', 'venv'), default='uv',
-                        help='environment manager for environment-create')
+                        help='environment manager for environment-create and package-install')
     parser.add_argument('workflow', choices=('hardware', 'website', 'service-status', 'service-start',
                                             'service-stop', 'service-reconcile', 'package-install',
                                             'environment-create'))
@@ -73,7 +73,9 @@ def main():
         print(json.dumps(receipt, indent=2))
         return
     if is_install:
-        print(json.dumps(install(args.connection, args.output, args.packages, args.package), indent=2))
+        receipt = install(args.connection, args.output, args.packages, args.package,
+                          tool=args.environment_tool)
+        print(json.dumps(receipt, indent=2))
         return
     if is_action:
         try:
