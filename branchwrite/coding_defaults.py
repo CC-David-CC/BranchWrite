@@ -214,6 +214,9 @@ def continuation_input(content,schema,*,command_requirements=(),completion_polic
             dict(command=command,disposition=kind,exit_code=code)
             for command,kind,code in command_requirements],sort_keys=True)
         +"\nDo not claim completion until actual host receipts satisfy the current policy.\n")
+    if command_requirements:
+        context += ('Run each listed command exactly as written in its own run_shell call '
+                    'after the final edit so the host can match its receipt.\n')
     if os.environ.get('BW_USER_JOURNAL_UNIT') and any(
         'run_shell' in variant.get('properties', {}).get('tool', {}).get('enum', [])
         for variant in schema.get('oneOf', [])
