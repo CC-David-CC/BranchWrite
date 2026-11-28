@@ -24,7 +24,10 @@ class DirectToolModeTests(unittest.TestCase):
   self.assertEqual(direct['output_format'],'constrained')
   self.assertEqual(direct['grammar_state'],'BW_TOOLS_DIRECT')
   self.assertNotIn('thinking_ladder',direct)
-  for key in ['settings','request_tokens','max_requests','max_output_tokens']:
+  self.assertEqual(direct['settings'],{'temperature':0.0})
+  for sampler in ('min-p','dry-min-p'):
+   self.assertEqual(generation_profile(sampler,thinking_mode='off')['settings'],generation_profile(sampler)['settings'])
+  for key in ['request_tokens','max_requests','max_output_tokens']:
    self.assertEqual(direct[key],standard[key])
   for invalid in [None,False,'automatic','on']:
    with self.subTest(invalid=invalid),self.assertRaises(ValueError):generation_profile(thinking_mode=invalid)

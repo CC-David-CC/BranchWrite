@@ -382,7 +382,9 @@ def execute(command,source,config_text,state,*,max_steps,prepared_prefix=False,c
                 registration_id='bw-grammar-'+hashlib.sha256(canonical+source.encode('utf8')).hexdigest()[:40]
                 direct=any(profile.get('grammar_state')=='BW_TOOLS_DIRECT' for profile in config['profiles'].values())
                 definitions=grammar_registry(registry,direct=direct,syntax=cow.get('grammar_syntax','gbnf'))
-                if direct and all(p.get('grammar_state')=='BW_TOOLS_DIRECT' for p in config['profiles'].values()):
+                # Image-feedback profiles select observations, not model grammars.
+                if direct and all(p.get('grammar_state')=='BW_TOOLS_DIRECT'
+                                  for p in config['profiles'].values() if p.get('kind') != 'image-feedback'):
                     definitions['states']={'BW_TOOLS_DIRECT':definitions['states']['BW_TOOLS_DIRECT']}
                 try:registered=client.register_grammars(definitions,registration_id)
                 except OperationIndeterminate:registered=client.replay_original(registration_id)
