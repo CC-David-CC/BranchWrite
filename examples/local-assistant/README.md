@@ -22,7 +22,9 @@ observations. If NVIDIA inventory fails on a reachable host, its CPU, RAM,
 and disk observations are still collected.
 
 For `website`, configure a JSON mapping of site names to HTTP or HTTPS URLs
-and pass a question. A string URL expects any 2xx status. Use an object with
+and pass a question. Repeat `--site ALIAS` to check specific configured sites.
+With no selection, the CLI checks all configured sites. A string URL expects
+any 2xx status. Use an object with
 `url` and `expected_status` for an exact code, such as 401 on a protected
 page. The observation includes the final HTTP status and URL after redirects
 and records whether the response met that expectation. Checks with no HTTP

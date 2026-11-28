@@ -21,6 +21,7 @@ def main():
     parser.add_argument('--connection', type=Path, help='override the saved BranchWrite connection')
     parser.add_argument('--output', type=Path, required=True)
     parser.add_argument('--host', action='append', help='SSH alias for hardware collection, repeatable')
+    parser.add_argument('--site', action='append', help='configured site alias to check, repeatable')
     parser.add_argument('--sites', type=Path, help='local JSON mapping site names to URLs')
     parser.add_argument('--services', type=Path, help='local JSON mapping service aliases to user units')
     parser.add_argument('--service', help='configured service alias to inspect')
@@ -54,8 +55,11 @@ def main():
     is_install = args.workflow == 'package-install'
     if is_install and not args.package:
         parser.error('package-install requires --package')
+    has_websites = args.workflow in ('website', 'overview')
+    if args.site and not has_websites:
+        parser.error('--site requires website or overview')
     required = [args.connection]
-    if args.workflow in ('website', 'overview'):
+    if has_websites:
         required.append(args.sites)
     if args.workflow.startswith('service-') or (args.workflow == 'overview' and args.service):
         required.append(args.services)
@@ -67,6 +71,19 @@ def main():
     is_environment = args.workflow == 'environment-create'
     if not (is_action or is_install or is_environment) and not args.question:
         parser.error('a reporting question is required')
+    sites = None
+    if has_websites:
+        try:
+            sites = json.loads(args.sites.read_text())
+        except (ValueError, OSError) as error:
+            parser.error(f'cannot read site configuration: {error}')
+        if not isinstance(sites, dict) or not sites:
+            parser.error('site configuration must contain a mapping of site aliases')
+        if args.site:
+            unknown = sorted(set(args.site) - sites.keys())
+            if unknown:
+                parser.error('unknown site aliases: ' + ', '.join(unknown))
+            sites = {alias: sites[alias] for alias in args.site}
     args.output.mkdir(mode=0o700)
     if is_environment:
         receipt = create_environment(args.connection, args.output, args.environment_tool)
@@ -95,9 +112,9 @@ def main():
         files.extend(f'{host}.txt' for host in hosts)
     else:
         project.mkdir()
-    if args.workflow in ('website', 'overview'):
+    if sites is not None:
         files.append('website.json')
-        observations = inspect(json.loads(args.sites.read_text()))
+        observations = inspect(sites)
         (project / 'website.json').write_text(json.dumps(observations, indent=2) + '\n')
     if args.workflow == 'service-status' or (args.workflow == 'overview' and args.service):
         files.append('service.json')
