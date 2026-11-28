@@ -6,6 +6,7 @@ import subprocess
 import sys
 
 from check_sites import inspect
+from collect import HOSTS
 from report_observations import report
 from request_service import transition
 from request_install import install
@@ -15,6 +16,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--connection', type=Path, required=True)
     parser.add_argument('--output', type=Path, required=True)
+    parser.add_argument('--host', action='append', help='SSH alias for hardware collection, repeatable')
     parser.add_argument('--sites', type=Path, help='local JSON mapping site names to URLs')
     parser.add_argument('--services', type=Path, help='local JSON mapping service aliases to user units')
     parser.add_argument('--service', help='configured service alias to inspect')
@@ -44,8 +46,11 @@ def main():
         return
     project = args.output / 'project'
     if args.workflow == 'hardware':
-        subprocess.run([sys.executable, str(Path(__file__).with_name('collect.py')), str(project)], check=True)
-        files = ['llm-60.txt', 'llm-49.txt', 'r730.txt']
+        hosts = args.host or HOSTS
+        collector = Path(__file__).with_name('collect.py')
+        subprocess.run([sys.executable, str(collector), str(project),
+                        *[part for host in hosts for part in ('--host', host)]], check=True)
+        files = [f'{host}.txt' for host in hosts]
     elif args.workflow == 'website':
         project.mkdir()
         files = ['website.json']

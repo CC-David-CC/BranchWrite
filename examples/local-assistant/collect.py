@@ -3,6 +3,7 @@ import argparse
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 import subprocess
+import re
 
 HOSTS = ('llm-60', 'llm-49', 'r730')
 COMMAND = r"""
@@ -27,9 +28,15 @@ def collect(host):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('destination', type=Path, help='new project directory')
+    parser.add_argument('--host', action='append', help='SSH alias to observe, repeatable')
     args = parser.parse_args()
-    with ThreadPoolExecutor(max_workers=len(HOSTS)) as executor:
-        observations = list(executor.map(collect, HOSTS))
+    hosts = args.host or HOSTS
+    if len(set(hosts)) != len(hosts) or any(
+            not re.fullmatch(r'[A-Za-z0-9][A-Za-z0-9_.-]*', host) for host in hosts):
+        parser.error('hosts must be unique SSH aliases')
+
+    with ThreadPoolExecutor(max_workers=min(len(hosts), 8)) as executor:
+        observations = list(executor.map(collect, hosts))
     args.destination.mkdir(mode=0o700)
     for host, report in observations:
         (args.destination / f'{host}.txt').write_text(report)

@@ -12,7 +12,8 @@ python examples/local-assistant/ask_local.py --connection /path/to/cow.json \
 
 The hardware collector uses the existing SSH aliases `llm-60`, `llm-49`, and
 `r730`. It records a fresh timestamp, CPU, RAM, GPUs, and disk inventory on each
-host. The wrapper supplies those observations to BranchWrite for the answer.
+host. Repeat `--host ALIAS` to select existing SSH aliases. The wrapper supplies
+those observations to BranchWrite for the answer.
 
 For `website`, pass `--sites` with a JSON mapping of site names to HTTP or HTTPS
 URLs and a question. The process running the wrapper makes the HTTP requests.
