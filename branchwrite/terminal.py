@@ -135,6 +135,20 @@ def _execute_argv(executor,operation_id,grant,command,command_argv):
             if not node.is_absolute() or not node.is_file() or not os.access(node, os.X_OK):
                 raise ToolRejected('BW_NODE_EXECUTABLE must name an absolute executable file')
             argv += ['--ro-bind', str(node.resolve(strict=True)), '/runtime/node']
+        unit = os.environ.get('BW_USER_JOURNAL_UNIT')
+        if unit:
+            if not re.fullmatch(r'[a-zA-Z0-9][a-zA-Z0-9_.@-]{0,239}\.service', unit):
+                raise ToolRejected('BW_USER_JOURNAL_UNIT requires one literal service name')
+            journal = stage / 'unit-journal'
+            with journal.open('wb') as output:
+                observed = subprocess.run(
+                    ['/usr/bin/prlimit', '--fsize=262144', '--', '/usr/bin/journalctl',
+                     '--user', '--unit=' + unit, '--lines=40', '--output=short-iso',
+                     '--no-pager', '--quiet'], stdin=subprocess.DEVNULL, stdout=output,
+                    stderr=subprocess.DEVNULL, timeout=5, check=False)
+            if observed.returncode or journal.stat().st_size >= 262144:
+                raise ToolRejected('unit journal unavailable or exceeded capture limit')
+            argv += ['--ro-bind', str(journal), '/run/branchwrite/unit-journal']
         if os.environ.get('BW_HOST_DPKG_QUERY') == '1':
             # Debian ownership lookups need the package index and installed file lists.
             for path in ('/var/lib/dpkg/status','/var/lib/dpkg/info'):

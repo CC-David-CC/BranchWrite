@@ -351,3 +351,9 @@ Owner-side evidence export: [read captured coding actions without replay](docs/C
 
 
 [Replacement permission fix](docs/REPLACEMENT-MODE-PRESERVATION.md): file edits now retain their original mode under restrictive owner umasks, preventing a demonstrated harness-caused workflow failure.
+
+For local user-service diagnostics, set `BW_USER_JOURNAL_UNIT` to one literal
+systemd user service name before launching BranchWrite. Each project command
+can then read a fresh, read-only snapshot at `/run/branchwrite/unit-journal`.
+The snapshot contains up to 40 entries from that unit. Captures reaching
+256 KiB are rejected. The operator selects the unit on the execution host.
