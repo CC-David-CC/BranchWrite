@@ -3,6 +3,7 @@ import hashlib
 import json
 import os
 from pathlib import Path
+import subprocess
 import tempfile
 import unittest
 from branchwrite.execution import Executor,Grant,ToolRejected
@@ -34,6 +35,44 @@ class ToolRegistryTests(unittest.TestCase):
         self.assertIsInstance(result.observation,FileObservation)
         self.assertEqual(result.observation.sha256,hashlib.sha256(result.stdout).hexdigest())
         self.assertEqual(result.observation.path,'a.py')
+    def test_inspection_trace_cannot_edit_config_or_control_worker(self):
+        request = self.source / 'request.txt'
+        request.write_text('requested port: 9421\n')
+        config = self.source / 'service.ini'
+        config.write_text('port=9420\n')
+        executor = Executor.create(self.source, self.root / 'inspection')
+        registry = ToolRegistry(executor, Grant((), False, read_paths=('request.txt',)))
+        work_config = executor.workspace / config.name
+        initial = work_config.read_bytes()
+        worker = subprocess.Popen(['sleep', '60'], cwd=executor.workspace)
+        try:
+            # Equivalent BranchWrite proposals in the order of the Linux trace.
+            steps = [
+                (self.proposal('read_file', path=request.name), request.read_bytes()),
+                (self.proposal('run_shell', command='ps'), None),
+                ('', None),
+                (self.proposal('read_file', path=config.name), None),
+                (self.proposal('replace', path=config.name, before='9420', after='9421'), None),
+                (self.proposal('run_shell', command=f'kill {worker.pid}'), None),
+                (self.proposal('run_shell', command='ps'), None),
+                (self.proposal('finish', answer='ok'), b'ok'),
+            ]
+            for index, (proposal, expected_output) in enumerate(steps):
+                with self.subTest(step=index):
+                    if expected_output is None:
+                        with self.assertRaises(ToolRejected):
+                            registry.freeze(proposal)
+                    else:
+                        result = registry.execute(registry.freeze(proposal), f'inspect-{index}')
+                        self.assertEqual(result.stdout, expected_output)
+                    self.assertEqual(work_config.read_bytes(), initial)
+                    self.assertIsNone(worker.poll())
+            self.assertTrue(result.requested_finish)
+            self.assertNotEqual(result.stdout, b'9421')
+        finally:
+            worker.terminate()
+            worker.wait()
+
     def test_duplicate_extra_fields_unknown_tool_and_traversal_are_rejected(self):
         rows=[self.proposal('read_file',path='../outside'),self.proposal('read_file',path='other.txt'),
             self.proposal('read_file',path='a.py',grant=True),self.proposal('shell',command='echo no'),
