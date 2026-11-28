@@ -23,7 +23,7 @@ def transition(connection, output, config, alias, action):
     verify_request(connection, output, expected,
                    f'Request a {action} of the {alias} service via the operations guide. Verify and finish.')
     now = json.loads(subprocess.check_output([*target, 'status'], text=True))
-    if now['before'] != before['before'] or now['unit'] != before['unit']:
+    if now['before'] != before['before'] or (now['host'], now['unit']) != (before['host'], before['unit']):
         raise RuntimeError('Service state changed while the request was being prepared')
     result = subprocess.run([*target, action], capture_output=True, text=True, check=False)
     (output / 'service-receipt.json').write_text(result.stdout)
