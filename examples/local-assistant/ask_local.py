@@ -30,7 +30,7 @@ def main():
                         help='environment manager for environment-create and package-install')
     parser.add_argument('workflow', choices=('hardware', 'website', 'service-status', 'service-start',
                                             'service-stop', 'service-reconcile', 'package-install',
-                                            'environment-create'))
+                                            'environment-create', 'overview'))
     parser.add_argument('question', nargs='?')
     args = parser.parse_args()
     if args.workflow == 'service-reconcile':
@@ -55,9 +55,9 @@ def main():
     if is_install and not args.package:
         parser.error('package-install requires --package')
     required = [args.connection]
-    if args.workflow == 'website':
+    if args.workflow in ('website', 'overview'):
         required.append(args.sites)
-    if args.workflow.startswith('service-'):
+    if args.workflow.startswith('service-') or (args.workflow == 'overview' and args.service):
         required.append(args.services)
     if is_install:
         required.append(args.packages)
@@ -86,22 +86,23 @@ def main():
         print(json.dumps(receipt, indent=2))
         return 0 if receipt['verified'] else 1
     project = args.output / 'project'
-    if args.workflow == 'hardware':
+    files = []
+    if args.workflow in ('hardware', 'overview'):
         hosts = args.host or HOSTS
         collector = Path(__file__).with_name('collect.py')
         subprocess.run([sys.executable, str(collector), str(project),
                         *[part for host in hosts for part in ('--host', host)]], check=True)
-        files = [f'{host}.txt' for host in hosts]
-    elif args.workflow == 'website':
-        project.mkdir()
-        files = ['website.json']
-        observations = inspect(json.loads(args.sites.read_text()))
-        (project / files[0]).write_text(json.dumps(observations, indent=2) + '\n')
+        files.extend(f'{host}.txt' for host in hosts)
     else:
         project.mkdir()
-        files = ['service.json']
+    if args.workflow in ('website', 'overview'):
+        files.append('website.json')
+        observations = inspect(json.loads(args.sites.read_text()))
+        (project / 'website.json').write_text(json.dumps(observations, indent=2) + '\n')
+    if args.workflow == 'service-status' or (args.workflow == 'overview' and args.service):
+        files.append('service.json')
         controller = Path(__file__).with_name('control_service.py')
-        with (project / files[0]).open('w') as stream:
+        with (project / 'service.json').open('w') as stream:
             subprocess.run([sys.executable, str(controller), str(args.services), args.service, 'status'],
                            stdout=stream, check=True)
     print(report(args.connection, args.output, files, args.question))

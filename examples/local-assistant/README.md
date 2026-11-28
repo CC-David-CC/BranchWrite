@@ -33,6 +33,12 @@ can set `actions` to a list containing `start`, `stop`, or both. Use
 `"actions": []` for a status-only service and `"host": null` for a local
 service object. Existing service mappings allow both changes by default.
 
+Use `overview` to ask one question across fresh hardware and website
+observations. It uses the same host and site settings as the individual
+commands. Pass `--service` to include one configured service's status.
+The observations record what each source reported. A hardware observation and
+an HTTP status alone cannot establish what caused a website failure.
+
 For `service-start` and `service-stop`, the explicit CLI action selects the
 transition. BranchWrite records and verifies a matching request. The host
 rechecks the service observation and runs the configured action only if it
