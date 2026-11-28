@@ -1,10 +1,11 @@
 """Validate a BranchWrite request before applying a configured service action."""
+from datetime import datetime, timezone
 import json
 from pathlib import Path
 import subprocess
 import sys
 
-from control_service import load_service
+from control_service import load_service, observe
 from request_action import verify_request
 
 
@@ -36,3 +37,35 @@ def transition(connection, output, config, alias, action):
         raise RuntimeError(f'Service controller returned no receipt: {result.stderr.strip()}') from error
     (output / 'service-receipt.json').write_text(result.stdout)
     return receipt
+
+
+def reconcile(directory):
+    """Read current service state using the original run's target and intent."""
+    intent = json.loads((directory / 'service-intent.json').read_text())
+    alias, action = intent['service'], intent['action']
+    if action not in ('start', 'stop'):
+        raise ValueError('Invalid action in saved service intent')
+    host, unit = load_service(directory / 'service-map.json', alias, 'status')
+    before = intent['observation']
+    if (before['alias'], before['host'], before['unit']) != (alias, host, unit):
+        raise ValueError('Saved service mapping differs from the original intent')
+    receipt_path = directory / 'service-receipt.json'
+    original_receipt = json.loads(receipt_path.read_text()) if receipt_path.exists() else None
+    if original_receipt is not None and (
+        original_receipt['alias'], original_receipt['host'], original_receipt['unit'],
+        original_receipt['action'],
+    ) != (alias, host, unit, action):
+        raise ValueError('Saved receipt differs from the original intent')
+
+    current = None
+    observation_error = None
+    try:
+        current = observe(host, unit)
+    except (OSError, RuntimeError, subprocess.TimeoutExpired) as error:
+        observation_error = str(error)
+    desired = {'start': 'active', 'stop': 'inactive'}[action]
+    return dict(alias=alias, host=host, unit=unit, action=action,
+                before=before['after'], current=current, desired_state=desired,
+                desired_state_observed=None if current is None else current['ActiveState'] == desired,
+                original_receipt=original_receipt, observation_error=observation_error,
+                observed_at=datetime.now(timezone.utc).isoformat())

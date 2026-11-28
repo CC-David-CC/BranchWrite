@@ -11,7 +11,7 @@ from branchwrite.client_setup import connection_path
 from check_sites import inspect
 from collect import HOSTS
 from report_observations import report
-from request_service import transition
+from request_service import reconcile, transition
 from request_install import install
 
 
@@ -25,9 +25,16 @@ def main():
     parser.add_argument('--service', help='configured service alias to inspect')
     parser.add_argument('--packages', type=Path, help='local JSON mapping aliases to pinned wheels')
     parser.add_argument('--package', help='configured installation alias')
-    parser.add_argument('workflow', choices=('hardware', 'website', 'service-status', 'service-start', 'service-stop', 'package-install'))
+    parser.add_argument('workflow', choices=('hardware', 'website', 'service-status', 'service-start', 'service-stop', 'service-reconcile', 'package-install'))
     parser.add_argument('question', nargs='?')
     args = parser.parse_args()
+    if args.workflow == 'service-reconcile':
+        try:
+            result = reconcile(args.output)
+        except (OSError, ValueError, KeyError, TypeError) as error:
+            parser.error(f'cannot read original service run: {error}')
+        print(json.dumps(result, indent=2))
+        return 0 if result['current'] is not None else 1
     try:
         config_dir = connection_path(environ={'XDG_CONFIG_HOME': os.environ.get('XDG_CONFIG_HOME')}).parent
         args.connection = args.connection or connection_path()

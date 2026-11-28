@@ -36,7 +36,11 @@ receipt with before and after state. If SSH loses the reply or the command
 times out, the controller reads the live state once. The receipt reports
 whether the desired state was observed and retains the uncertain command
 outcome. The CLI exits with an error in that case. A pending intent without
-a receipt indicates an interrupted run.
+a receipt indicates an interrupted run. Use
+`ask_local.py --output ./original-run service-reconcile` to read the current
+state of the saved target. The report includes the original receipt if
+available and says whether the desired state is currently visible. The
+original run supplies the target. This command only issues a status query.
 
 For `package-install`, pass `--packages` and `--package` to select an entry with
 `package`, `version`, `wheel`, and `sha256` fields. Wheel paths can be absolute
