@@ -25,7 +25,12 @@ SSH alias) and `unit` in place of the local unit string.
 For `service-start` and `service-stop`, the explicit CLI action selects the
 transition. BranchWrite records and verifies a matching request. The host
 rechecks the service observation and runs the configured action only if it
-still matches. The host receipt includes before and after state.
+still matches. The run records an intent before issuing the command and a
+receipt with before and after state. If SSH loses the reply or the command
+times out, the controller reads the live state once. The receipt reports
+whether the desired state was observed and retains the uncertain command
+outcome. The CLI exits with an error in that case. A pending intent without
+a receipt indicates an interrupted run.
 
 For `package-install`, pass `--packages` and `--package` to select an entry with
 `package`, `version`, `wheel`, and `sha256` fields. Wheel paths can be absolute

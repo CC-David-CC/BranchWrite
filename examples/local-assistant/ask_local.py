@@ -43,7 +43,7 @@ def main():
         receipt = transition(args.connection, args.output, args.services, args.service,
                              args.workflow.removeprefix('service-'))
         print(json.dumps(receipt, indent=2))
-        return
+        return 0 if receipt['verified'] else 1
     project = args.output / 'project'
     if args.workflow == 'hardware':
         hosts = args.host or HOSTS
@@ -67,4 +67,4 @@ def main():
 
 
 if __name__ == '__main__':
-    main()
+    raise SystemExit(main())

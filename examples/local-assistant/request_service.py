@@ -25,7 +25,12 @@ def transition(connection, output, config, alias, action):
     now = json.loads(subprocess.check_output([*target, 'status'], text=True))
     if now['before'] != before['before'] or (now['host'], now['unit']) != (before['host'], before['unit']):
         raise RuntimeError('Service state changed while the request was being prepared')
+    intent = {'service': alias, 'action': action, 'observation': now}
+    (output / 'service-intent.json').write_text(json.dumps(intent, indent=2) + '\n')
     result = subprocess.run([*target, action], capture_output=True, text=True, check=False)
+    try:
+        receipt = json.loads(result.stdout)
+    except json.JSONDecodeError as error:
+        raise RuntimeError(f'Service controller returned no receipt: {result.stderr.strip()}') from error
     (output / 'service-receipt.json').write_text(result.stdout)
-    result.check_returncode()
-    return json.loads(result.stdout)
+    return receipt

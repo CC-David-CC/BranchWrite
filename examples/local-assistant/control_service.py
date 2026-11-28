@@ -21,7 +21,10 @@ def observe(host, unit):
     result = systemctl(host, 'show', '-p', 'ActiveState,SubState,MainPID,InvocationID', '--', unit)
     if result.returncode:
         raise RuntimeError(result.stderr.strip())
-    return dict(line.split('=', 1) for line in result.stdout.splitlines() if '=' in line)
+    state = dict(line.split('=', 1) for line in result.stdout.splitlines() if '=' in line)
+    if not state.get('ActiveState'):
+        raise RuntimeError('systemctl did not return ActiveState')
+    return state
 
 
 def main():
@@ -40,17 +43,51 @@ def main():
     if not isinstance(unit, str) or not re.fullmatch(r'[A-Za-z0-9_][A-Za-z0-9_.@-]*\.service', unit):
         parser.error('unknown or invalid configured service')
     before = observe(host, unit)
-    if args.action == 'status':
-        after, exit_code, verified = before, None, True
+    receipt = dict(alias=args.alias, unit=unit, host=host, action=args.action,
+                   before=before, after=before, exit_code=None, verified=True)
+    if args.action != 'status':
+        receipt.update(apply_transition(host, unit, args.action))
+    receipt['observed_at'] = datetime.now(timezone.utc).isoformat()
+    print(json.dumps(receipt))
+    return 0 if receipt['verified'] else 1
+
+
+def apply_transition(host, unit, action):
+    exit_code = None
+    operation_error = None
+    uncertain = False
+    try:
+        operation = systemctl(host, action, '--', unit)
+        exit_code = operation.returncode
+        uncertain = host is not None and exit_code == 255
+        if exit_code:
+            operation_error = operation.stderr.strip() or f'Command exited {exit_code}'
+    except subprocess.TimeoutExpired:
+        uncertain = True
+        operation_error = 'Service command timed out'
+    except OSError as error:
+        operation_error = str(error)
+
+    after = None
+    observation_error = None
+    try:
+        after = observe(host, unit)
+    except (OSError, RuntimeError, subprocess.TimeoutExpired) as error:
+        observation_error = str(error)
+
+    target = {'start': 'active', 'stop': 'inactive'}[action]
+    target_observed = after is not None and after.get('ActiveState') == target
+    verified = exit_code == 0 and target_observed
+    if uncertain or after is None:
+        outcome = 'uncertain'
+    elif verified:
+        outcome = 'verified'
     else:
-        operation = systemctl(host, args.action, '--', unit)
-        after, exit_code = observe(host, unit), operation.returncode
-        target = {'start': 'active', 'stop': 'inactive'}[args.action]
-        verified = exit_code == 0 and after.get('ActiveState') == target
-    print(json.dumps(dict(alias=args.alias, unit=unit, host=host, action=args.action,
-                         observed_at=datetime.now(timezone.utc).isoformat(),
-                         before=before, after=after, exit_code=exit_code, verified=verified)))
-    return 0 if verified else 1
+        outcome = 'failed'
+    return dict(after=after, exit_code=exit_code, verified=verified, outcome=outcome,
+                target_observed=target_observed, operation_error=operation_error,
+                observation_error=observation_error)
+
 
 
 if __name__ == '__main__':
