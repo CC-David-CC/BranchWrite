@@ -2,23 +2,44 @@
 import hashlib
 import json
 from pathlib import Path
+import re
 import shutil
 import subprocess
+from urllib.parse import urlsplit
+from urllib.request import HTTPRedirectHandler, build_opener
 
 from request_action import verify_request
 
 
+class DirectWheelDownload(HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        return None
+
+
 def install(connection, output, config, alias):
     entry = json.loads(config.read_text())[alias]
-    wheel = (config.parent / entry['wheel']).resolve(strict=True)
-    if wheel.suffix != '.whl':
+    digest = entry['sha256']
+    if not re.fullmatch(r'[0-9a-f]{64}', digest):
+        raise ValueError('Configured SHA-256 must contain 64 lowercase hex digits')
+    source = entry['wheel']
+    url = urlsplit(source)
+    remote = bool(url.scheme)
+    if remote and (url.scheme != 'https' or not url.hostname or url.username or url.password):
+        raise ValueError('Configured URL must use HTTPS without embedded credentials')
+    wheel_name = Path(url.path if remote else source).name
+    if not re.fullmatch(r'[A-Za-z0-9][A-Za-z0-9_.+-]*\.whl', wheel_name):
         raise ValueError('Configured package must be a wheel')
-    staged = output / 'wheel' / wheel.name
+    staged = output / 'wheel' / wheel_name
     staged.parent.mkdir()
-    shutil.copyfile(wheel, staged)
+    if remote:
+        opener = build_opener(DirectWheelDownload())
+        with opener.open(source, timeout=30) as response, staged.open('xb') as stream:
+            shutil.copyfileobj(response, stream)
+    else:
+        shutil.copyfile((config.parent / source).resolve(strict=True), staged)
     with staged.open('rb') as stream:
         actual_sha = hashlib.file_digest(stream, 'sha256').hexdigest()
-    if actual_sha != entry['sha256']:
+    if actual_sha != digest:
         raise ValueError('Wheel digest differs from configured digest')
     expected = {'environment': alias, 'package': entry['package'], 'version': entry['version']}
     project = output / 'project'

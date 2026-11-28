@@ -29,8 +29,9 @@ still matches. The host receipt includes before and after state.
 
 For `package-install`, pass `--packages` and `--package` to select an entry with
 `package`, `version`, `wheel`, and `sha256` fields. Wheel paths can be absolute
-or relative to the config file. After verifying the request and wheel digest,
-the host installs into a new environment under the run directory and checks
+or relative to the config file. A direct HTTPS wheel URL is also supported.
+The download must match the configured SHA-256 and redirects are rejected.
+After verifying the request and wheel digest, the host installs into a new environment under the run directory and checks
 the installed package with that environment's interpreter.
 
 The verified service transitions used disposable local user units, the HTTP
