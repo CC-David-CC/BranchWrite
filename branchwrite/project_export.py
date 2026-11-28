@@ -28,14 +28,14 @@ def export_changes(state,destination):
         ex=Executor(Path(config['source']),world,world/'workspace')
         registry=ToolRegistry(ex,Grant((),False));buffer=io.BytesIO()
         with zipfile.ZipFile(buffer,'w',compression=zipfile.ZIP_STORED) as archive:
-            archive.writestr('manifest.json',json.dumps(dict(schema=1,format='bw.review-export.v1',review=review),sort_keys=True,ensure_ascii=True))
+            archive.writestr(zipfile.ZipInfo('manifest.json'),json.dumps(dict(schema=1,format='bw.review-export.v1',review=review),sort_keys=True,ensure_ascii=True))
             stored=set()
             for row in review['changes']:
                 raw=ex._read_private_bytes(row['path'])
                 if hashlib.sha256(raw).hexdigest()!=row['after_sha256']:
                     raise ValueError('workspace changed during export')
                 if row['after_sha256'] not in stored:
-                    archive.writestr('payloads/'+row['after_sha256'],raw);stored.add(row['after_sha256'])
+                    archive.writestr(zipfile.ZipInfo('payloads/'+row['after_sha256']),raw);stored.add(row['after_sha256'])
         if registry._inventory()!=review['current_inventory']:
             raise ValueError('workspace changed during export')
         payload=buffer.getvalue()
