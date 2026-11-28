@@ -36,10 +36,17 @@ def main():
     entry = json.loads(args.config.read_text()).get(args.alias)
     host = None
     unit = entry
-    if isinstance(entry, dict) and set(entry) == {'host', 'unit'}:
+    if isinstance(entry, dict) and set(entry) in ({'host', 'unit'}, {'host', 'unit', 'actions'}):
         host, unit = entry['host'], entry['unit']
-        if not isinstance(host, str) or not re.fullmatch(r'[A-Za-z0-9][A-Za-z0-9_.-]*', host):
+        if host is not None and (
+            not isinstance(host, str) or not re.fullmatch(r'[A-Za-z0-9][A-Za-z0-9_.-]*', host)
+        ):
             parser.error('invalid configured SSH alias')
+        actions = entry.get('actions', ['start', 'stop'])
+        if not isinstance(actions, list) or any(action not in ('start', 'stop') for action in actions):
+            parser.error('invalid configured service actions')
+        if args.action != 'status' and args.action not in actions:
+            parser.error(f'{args.action} is disabled for this service')
     if not isinstance(unit, str) or not re.fullmatch(r'[A-Za-z0-9_][A-Za-z0-9_.@-]*\.service', unit):
         parser.error('unknown or invalid configured service')
     before = observe(host, unit)

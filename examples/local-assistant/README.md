@@ -20,7 +20,10 @@ URLs and a question. The process running the wrapper makes the HTTP requests.
 For `service-status`, pass `--services` with a JSON mapping of aliases to local
 systemd user units and select an alias with `--service`. Status also takes a
 question. For an SSH user service, use an object with `host` (an existing
-SSH alias) and `unit` in place of the local unit string.
+SSH alias) and `unit` in place of the local unit string. A service object
+can set `actions` to a list containing `start`, `stop`, or both. Use
+`"actions": []` for a status-only service and `"host": null` for a local
+service object. Existing service mappings allow both changes by default.
 
 For `service-start` and `service-stop`, the explicit CLI action selects the
 transition. BranchWrite records and verifies a matching request. The host
