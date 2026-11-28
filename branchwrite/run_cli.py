@@ -190,7 +190,7 @@ def _config(text,*,prepared_prefix=False):
             raise AdmissionError('inline grammar registration requires coding bootstrap or an explicit retained-context task')
         if 'grammar_syntax' in cow and (type(cow['grammar_syntax']) is not str or cow['grammar_syntax'] not in ('gbnf','lark') or cow.get('grammar_registration')!='inline'):
             raise AdmissionError('grammar syntax requires gbnf or lark with inline registration')
-        if 'controller_prefix' in cow and (cow['controller_prefix'] not in ('compact','compact-finish-request') or cow.get('bootstrap')!='coding' or cow.get('grammar_registration')!='inline'):
+        if 'controller_prefix' in cow and (cow['controller_prefix'] not in ('compact','compact-finish-request','minimal') or cow.get('bootstrap')!='coding' or cow.get('grammar_registration')!='inline'):
             raise AdmissionError('compact controller instructions require a new inline coding root')
         if type(cow['eos_tokens']) is not list or not cow['eos_tokens'] or any(type(t) is not int or t<0 for t in cow['eos_tokens']):raise AdmissionError('actual EOS token IDs required')
     if 'context_pack' in config:

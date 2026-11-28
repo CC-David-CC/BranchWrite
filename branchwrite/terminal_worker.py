@@ -20,7 +20,7 @@ def main():
     started=time.monotonic();process=None
     try:
         process=subprocess.Popen(argv,stdin=subprocess.DEVNULL,stdout=subprocess.PIPE,stderr=subprocess.PIPE,
-            close_fds=True,start_new_session=True,env=dict(PATH='/usr/bin:/bin',LANG='C.UTF-8',LC_ALL='C.UTF-8',HOME='/tmp'))
+            close_fds=True,start_new_session=True,env=dict(PATH=os.environ['PATH'],LANG='C.UTF-8',LC_ALL='C.UTF-8',HOME='/tmp'))
     except OSError as error:
         stdout=b'';stderr=str(error).encode()[:4096];disposition='spawn_error';code=None
     else:

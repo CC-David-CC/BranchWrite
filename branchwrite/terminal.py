@@ -129,6 +129,12 @@ def _execute_argv(executor,operation_id,grant,command,command_argv):
             '--die-with-parent','--new-session','--unshare-all','--unshare-user',
             '--disable-userns','--cap-drop','ALL','--clearenv']
         for path in ['/usr','/lib','/lib64']:argv+=['--ro-bind',path,path]
+        node_runtime = os.environ.get('BW_NODE_EXECUTABLE')
+        if node_runtime:
+            node = Path(node_runtime)
+            if not node.is_absolute() or not node.is_file() or not os.access(node, os.X_OK):
+                raise ToolRejected('BW_NODE_EXECUTABLE must name an absolute executable file')
+            argv += ['--ro-bind', str(node.resolve(strict=True)), '/runtime/node']
         if os.environ.get('BW_HOST_DPKG_QUERY') == '1':
             # Debian ownership lookups need the package index and installed file lists.
             for path in ('/var/lib/dpkg/status','/var/lib/dpkg/info'):
@@ -143,7 +149,7 @@ def _execute_argv(executor,operation_id,grant,command,command_argv):
             '--ro-bind',str(projection),str(executor.workspace)]
         output_capacity=configure_namespace(argv,projection,executor.workspace,outputs) if outputs else {}
         argv+=['--chdir',str(executor.workspace),
-            '--setenv','PATH','/usr/bin:/bin','--setenv','LANG','C.UTF-8',
+            '--setenv','PATH',('/runtime:/usr/bin:/bin' if node_runtime else '/usr/bin:/bin'),'--setenv','LANG','C.UTF-8',
             '--','/usr/bin/python3','-I','-B','/app/branchwrite/terminal_worker.py']
         request_row=dict(argv=command_argv,timeout=command.timeout)
         if outputs:request_row.update(schema=2,outputs=list(outputs))

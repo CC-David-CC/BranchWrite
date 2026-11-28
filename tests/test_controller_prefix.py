@@ -26,3 +26,11 @@ class ControllerPrefixTests(unittest.TestCase):
   a=controller_prefix(self.schema('a.py'))
   schema={'oneOf':[{'properties':{'tool':{'enum':['run_shell']}}}]}
   self.assertNotEqual(a,controller_prefix(schema))
+ def test_minimal_root_defers_to_task_specific_card(self):
+  from branchwrite.coding_defaults import controller_prefix
+  schema=self.schema('private.py')
+  minimal=controller_prefix(schema,style='minimal')
+  self.assertLess(len(minimal),len(controller_prefix(schema,style='compact')))
+  self.assertIn('HOST TOOL CONTEXT',minimal)
+  self.assertNotIn('private.py',minimal)
+  self.assertIn('private.py',continuation_input('Inspect',schema))

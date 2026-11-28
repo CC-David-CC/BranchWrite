@@ -133,8 +133,14 @@ def controller_prefix(schema,*,context_pack=None,context_pack_id=None,style="wor
     family=dict(oneOf=[dict(type='object',properties=dict(tool=dict(type='string',enum=[name]),
                 arguments=dict(type='object')),required=['tool','arguments'],additionalProperties=False)
                 for name in sorted(names)])
-    if style not in ('worked-examples','compact','compact-finish-request'):
+    if style not in ('worked-examples','compact','compact-finish-request','minimal'):
         raise ValueError('unknown coding instruction style')
+    if style == 'minimal':
+        return ('bw.controller-prefix.minimal.v1\nUse the latest HOST TOOL CONTEXT. '
+                'Read before editing. Submit one granted JSON action and inspect its receipt. '
+                'Verify current files against the task and request finish. '
+                'Reconcile unresolved operations by original ID.\n'
+                + _reference_prefix(context_pack, context_pack_id))
     if style in ('compact','compact-finish-request'):
         return ('bw.controller-prefix.compact.v2\n'
             'You are BranchWrite, a coding worker in an owned project. '
