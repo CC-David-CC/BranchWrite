@@ -51,6 +51,32 @@ class ScopedModeTests(unittest.TestCase):
   read=reg.execute(reg.freeze(json.dumps(dict(tool='read_file',arguments=dict(path='task.sh')))),'read')
   out=reg.execute(reg.freeze(json.dumps(dict(tool='set_mode',arguments=dict(path='task.sh',mode='0740'))),observations=(read.observation,)),'mode')
   self.assertEqual(out.exit_code,0);self.assertEqual(out.observation.sha256,self.sha)
+ def test_process_exit_after_chmod_leaves_old_plan_stale(self):
+  import subprocess,sys
+  reg=ToolRegistry(self.executor,self.grant())
+  read=reg.execute(reg.freeze(json.dumps(dict(tool='read_file',arguments=dict(path='task.sh')))),'read')
+  proposal=json.dumps(dict(tool='set_mode',arguments=dict(path='task.sh',mode='0740')))
+  plan=reg.freeze(proposal,observations=(read.observation,))
+  child = """
+import os,sys
+from pathlib import Path
+from branchwrite.execution import Executor,Grant
+source,world,workspace=map(Path,sys.argv[1:4])
+executor=Executor(source,world,workspace)
+executor._result=lambda *args: os._exit(83)
+grant=Grant((),False,read_paths=('task.sh',),mode_paths=('task.sh',),mode_mask=0o100)
+executor.set_mode('interrupted',grant,'task.sh',sys.argv[4],'0740')
+"""
+  world=self.executor.workspace.parent
+  result=subprocess.run([sys.executable,'-c',child,str(self.executor.source),str(world),
+                         str(self.executor.workspace),self.sha],timeout=15)
+  self.assertEqual(result.returncode,83)
+  reopened=Executor(self.executor.source,world,self.executor.workspace)
+  with self.assertRaises(ToolRejected):
+   ToolRegistry(reopened,self.grant()).execute(plan,'interrupted')
+  self.assertEqual(stat.S_IMODE(self.target.stat().st_mode),0o740)
+  self.assertEqual(self.target.read_bytes(),self.body)
+  self.assertEqual(stat.S_IMODE((self.executor.source/'task.sh').stat().st_mode),0o640)
  def test_invalid_grants_rejected_before_tools(self):
   for kwargs in [dict(mode_mask=True),dict(mode_mask=0o10000),dict(mode_mask=0),
                  dict(mode_paths=('task.sh','task.sh'),mode_mask=0o100)]:
