@@ -5,6 +5,7 @@ instructions/settings. Explicit profiles remain exact; no hidden per-token or
 controller edits are made when defaults change.
 """
 import json
+import os
 from pathlib import Path
 
 def generation_profile(sampler='greedy', *, thinking_mode='standard'):
@@ -213,6 +214,12 @@ def continuation_input(content,schema,*,command_requirements=(),completion_polic
             dict(command=command,disposition=kind,exit_code=code)
             for command,kind,code in command_requirements],sort_keys=True)
         +"\nDo not claim completion until actual host receipts satisfy the current policy.\n")
+    if os.environ.get('BW_USER_JOURNAL_UNIT') and any(
+        'run_shell' in variant.get('properties', {}).get('tool', {}).get('enum', [])
+        for variant in schema.get('oneOf', [])
+    ):
+        context += ('The operator configured a read-only service journal at '
+                    '/run/branchwrite/unit-journal inside run_shell.\n')
     if completion_policy=='cad-geometry-and-finish':
         context+=('The admitted completion policy is CAD geometry and finish. Use inspect_cad on the Python entry. It runs the configured CAD runtime, independently reopens STEP, measures the fixed requirements and returns actual views. Outputs are immutable workflow artifacts outside the source workspace. After editing, inspect again. A successful current CAD receipt followed by finish satisfies this policy. Ordinary run_check and workspace export-file checks are not required.\n')
     elif completion_policy=='blender-scene-and-finish':
