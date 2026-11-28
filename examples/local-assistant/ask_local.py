@@ -59,8 +59,11 @@ def main():
         print(json.dumps(install(args.connection, args.output, args.packages, args.package), indent=2))
         return
     if is_action:
-        receipt = transition(args.connection, args.output, args.services, args.service,
-                             args.workflow.removeprefix('service-'))
+        try:
+            receipt = transition(args.connection, args.output, args.services, args.service,
+                                 args.workflow.removeprefix('service-'))
+        except ValueError as error:
+            parser.error(str(error))
         print(json.dumps(receipt, indent=2))
         return 0 if receipt['verified'] else 1
     project = args.output / 'project'

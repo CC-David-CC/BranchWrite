@@ -4,6 +4,7 @@ from pathlib import Path
 import subprocess
 import sys
 
+from control_service import load_service
 from request_action import verify_request
 
 
@@ -12,6 +13,7 @@ def transition(connection, output, config, alias, action):
     controller = Path(__file__).with_name('control_service.py')
     saved_config = output / 'service-map.json'
     saved_config.write_bytes(config.read_bytes())
+    load_service(saved_config, alias, action)
     target = [sys.executable, str(controller), str(saved_config), alias]
     before = json.loads(subprocess.check_output([*target, 'status'], text=True))
     project.mkdir()

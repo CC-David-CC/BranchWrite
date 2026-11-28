@@ -27,13 +27,8 @@ def observe(host, unit):
     return state
 
 
-def main():
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('config', type=Path)
-    parser.add_argument('alias')
-    parser.add_argument('action', choices=('status', 'start', 'stop'))
-    args = parser.parse_args()
-    entry = json.loads(args.config.read_text()).get(args.alias)
+def load_service(config, alias, action):
+    entry = json.loads(config.read_text()).get(alias)
     host = None
     unit = entry
     if isinstance(entry, dict) and set(entry) in ({'host', 'unit'}, {'host', 'unit', 'actions'}):
@@ -41,14 +36,27 @@ def main():
         if host is not None and (
             not isinstance(host, str) or not re.fullmatch(r'[A-Za-z0-9][A-Za-z0-9_.-]*', host)
         ):
-            parser.error('invalid configured SSH alias')
+            raise ValueError('invalid configured SSH alias')
         actions = entry.get('actions', ['start', 'stop'])
         if not isinstance(actions, list) or any(action not in ('start', 'stop') for action in actions):
-            parser.error('invalid configured service actions')
-        if args.action != 'status' and args.action not in actions:
-            parser.error(f'{args.action} is disabled for this service')
+            raise ValueError('invalid configured service actions')
+        if action != 'status' and action not in actions:
+            raise ValueError(f'{action} is disabled for this service')
     if not isinstance(unit, str) or not re.fullmatch(r'[A-Za-z0-9_][A-Za-z0-9_.@-]*\.service', unit):
-        parser.error('unknown or invalid configured service')
+        raise ValueError('unknown or invalid configured service')
+    return host, unit
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('config', type=Path)
+    parser.add_argument('alias')
+    parser.add_argument('action', choices=('status', 'start', 'stop'))
+    args = parser.parse_args()
+    try:
+        host, unit = load_service(args.config, args.alias, args.action)
+    except ValueError as error:
+        parser.error(str(error))
     before = observe(host, unit)
     receipt = dict(alias=args.alias, unit=unit, host=host, action=args.action,
                    before=before, after=before, exit_code=None, verified=True)
