@@ -1,9 +1,12 @@
 """Ask BranchWrite a question backed by fresh hardware, website, or service observations."""
 import argparse
 import json
+import os
 from pathlib import Path
 import subprocess
 import sys
+
+from branchwrite.client_setup import connection_path
 
 from check_sites import inspect
 from collect import HOSTS
@@ -14,7 +17,7 @@ from request_install import install
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--connection', type=Path, required=True)
+    parser.add_argument('--connection', type=Path, help='override the saved BranchWrite connection')
     parser.add_argument('--output', type=Path, required=True)
     parser.add_argument('--host', action='append', help='SSH alias for hardware collection, repeatable')
     parser.add_argument('--sites', type=Path, help='local JSON mapping site names to URLs')
@@ -25,14 +28,30 @@ def main():
     parser.add_argument('workflow', choices=('hardware', 'website', 'service-status', 'service-start', 'service-stop', 'package-install'))
     parser.add_argument('question', nargs='?')
     args = parser.parse_args()
-    if args.workflow == 'website' and args.sites is None:
-        parser.error('website requires --sites')
-    if args.workflow.startswith('service-') and (args.services is None or not args.service):
-        parser.error('service workflows require --services and --service')
+    try:
+        config_dir = connection_path(environ={'XDG_CONFIG_HOME': os.environ.get('XDG_CONFIG_HOME')}).parent
+        args.connection = args.connection or connection_path()
+    except ValueError as error:
+        parser.error(str(error))
+    args.sites = args.sites or config_dir / 'sites.json'
+    args.services = args.services or config_dir / 'services.json'
+    args.packages = args.packages or config_dir / 'packages.json'
+    if args.workflow.startswith('service-') and not args.service:
+        parser.error('service workflows require --service')
     is_action = args.workflow in ('service-start', 'service-stop')
     is_install = args.workflow == 'package-install'
-    if is_install and (args.packages is None or not args.package):
-        parser.error('package-install requires --packages and --package')
+    if is_install and not args.package:
+        parser.error('package-install requires --package')
+    required = [args.connection]
+    if args.workflow == 'website':
+        required.append(args.sites)
+    if args.workflow.startswith('service-'):
+        required.append(args.services)
+    if is_install:
+        required.append(args.packages)
+    for path in required:
+        if not path.is_file():
+            parser.error(f'configuration file not found: {path}')
     if not is_action and not is_install and not args.question:
         parser.error('a reporting question is required')
     args.output.mkdir(mode=0o700)

@@ -1,13 +1,16 @@
 # BranchWrite local assistant
 
 Run `ask_local.py` with the Python interpreter that has BranchWrite installed.
-Supply the pinned CoW connection profile and set `BW_COW_API_KEY` through your
-usual local credential mechanism. Each run takes a new output directory for
+The CLI reads the saved BranchWrite connection profile. Set
+`BW_COW_CONNECTION` or pass `--connection` to select a different pinned profile.
+Set `BW_COW_API_KEY` through your usual local credential mechanism. The CLI
+looks for `sites.json`, `services.json`, and `packages.json` in
+`${XDG_CONFIG_HOME:-$HOME/.config}/branchwrite`. The corresponding CLI flags
+override those paths. Each run takes a new output directory for
 observations, the BranchWrite ledger, and any host receipt.
 
 ```sh
-python examples/local-assistant/ask_local.py --connection /path/to/cow.json \
-  --output ./hardware-run hardware 'How much VRAM does llm-60 have per GPU?'
+python examples/local-assistant/ask_local.py --output ./hardware-run hardware 'How much VRAM does llm-60 have per GPU?'
 ```
 
 The hardware collector uses the existing SSH aliases `llm-60`, `llm-49`, and
@@ -15,10 +18,10 @@ The hardware collector uses the existing SSH aliases `llm-60`, `llm-49`, and
 host. Repeat `--host ALIAS` to select existing SSH aliases. The wrapper supplies
 those observations to BranchWrite for the answer.
 
-For `website`, pass `--sites` with a JSON mapping of site names to HTTP or HTTPS
-URLs and a question. The process running the wrapper makes the HTTP requests.
-For `service-status`, pass `--services` with a JSON mapping of aliases to local
-systemd user units and select an alias with `--service`. Status also takes a
+For `website`, configure a JSON mapping of site names to HTTP or HTTPS URLs
+and pass a question. The process running the wrapper makes the HTTP requests.
+For `service-status`, configure a JSON mapping of aliases to local systemd user
+units and select an alias with `--service`. Status also takes a
 question. For an SSH user service, use an object with `host` (an existing
 SSH alias) and `unit` in place of the local unit string. A service object
 can set `actions` to a list containing `start`, `stop`, or both. Use
